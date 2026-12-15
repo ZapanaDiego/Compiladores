@@ -2,6 +2,7 @@
 #define SYMBOLTABLE_H
 
 #include <sstream>
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -22,8 +23,8 @@ public:
 struct SymbolEntry {
     std::string name;
     std::string type;
-    int width = 0;
-    int offset = 0;
+    std::int64_t width = 0;
+    std::int64_t offset = 0;
     std::string context;
     std::string category; // "variable", "parametro", "funcion"
     int line = 0;
@@ -42,8 +43,8 @@ public:
     // un símbolo con el mismo nombre en ese mismo contexto.
     bool addTS(const std::string& name,
                const std::string& type,
-               int width,
-               int offset,
+               std::int64_t width,
+               std::int64_t offset,
                const std::string& context,
                const std::string& category,
                int line = 0,

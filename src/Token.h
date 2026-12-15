@@ -4,22 +4,6 @@
 #include <string>
 #include <vector>
 #include <sstream>
-<<<<<<< HEAD
-
-// Equivalente a token.rs
-
-struct Token {
-    std::string type;    // "NUM_INT", "NUM_DEC", "ID", "KW_*", "STRING", etc.
-    std::string lexeme;  // p.ej. "20" o "15.5"
-    int line;
-    int col;
-
-    std::string to_json() const {
-        std::ostringstream oss;
-        oss << "{\"type\":\"" << escape_json(type)
-            << "\",\"lexeme\":\"" << escape_json(lexeme)
-            << "\",\"line\":" << line
-=======
 #include "SymbolTable.h"
 
 enum class TokenType {
@@ -102,7 +86,6 @@ struct Token {
             << "\",\"lexeme\":\"" << escape_json(lexeme)
             << "\",\"attr\":" << attr_json
             << ",\"line\":" << line
->>>>>>> main
             << ",\"col\":" << col << "}";
         return oss.str();
     }
@@ -161,10 +144,7 @@ private:
 struct LexerOutput {
     std::vector<Token> tokens;
     std::vector<LexerError> errors;
-<<<<<<< HEAD
-=======
     std::string symbols_json;
->>>>>>> main
 
     std::string to_json() const {
         std::ostringstream oss;
@@ -178,11 +158,7 @@ struct LexerOutput {
             if (i > 0) oss << ",";
             oss << errors[i].to_json();
         }
-<<<<<<< HEAD
-        oss << "]}";
-=======
         oss << "],\"symbols\":" << (symbols_json.empty() ? "[]" : symbols_json) << "}";
->>>>>>> main
         return oss.str();
     }
 };

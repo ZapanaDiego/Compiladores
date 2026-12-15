@@ -350,3 +350,6 @@ Si solo se leyó el archivo y no hubo cambios:
 ```markdown
 | YYYY-MM-DD | HH:MM:SS | Zona | Modelo (`provider/model-id`) | Lectura/verificación sin cambios. | — |
 ```
+
+
+| 2026-12-15 | 07:34:30 | -0500 | OpenAI/GPT-6 | Lectura y revisión de bran. Resolución de conflictos en Lexer, Token, main y ui/index.html. CLI sin GTK, tamaños y offsets comprobados en SemanticAnalyzer y SymbolTable. Cuatro casos nuevos, verificador, README, informe y guía en doc. | 56 programas verificados en Windows. |

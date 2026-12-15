@@ -122,7 +122,7 @@ Cuando ocurre un error en una subexpresión, se propaga el tipo centinela `error
   - `make clean && make`: compila con `-Wall -Wextra` sin advertencias.
   - `make test`: ejecuta los 12 casos válidos y 15 casos inválidos de `tests/sintactico/` y `tests/e2/`.
   - `make test-ast`: verifica generación de `output/ast.txt` y validez JSON de `output/ast.json`.
-  - `make test-semantic`: ejecuta los **6 casos válidos** y **14 casos inválidos** de `tests/semantico/`, comprobando código de salida, `output/resultado_semantico.txt`, cabecera de 6 columnas en `output/tabla_simbolos.txt` y contenido de `output/errores_semanticos.txt`.
+  - `make test-semantic`: ejecuta los **7 casos válidos** y **17 casos inválidos** de `tests/semantico/`, comprobando código de salida, `output/resultado_semantico.txt`, cabecera de 6 columnas en `output/tabla_simbolos.txt` y contenido de `output/errores_semanticos.txt`.
 
 ---
 
@@ -220,4 +220,4 @@ Línea	Tipo	Símbolo	Descripción
 
 ## 7. Conclusiones
 
-El compilador **LexLP Studio** integra de manera consistente las fases léxica, sintáctica (con generación de AST) y semántica (con tabla de símbolos de 6 campos, cálculo determinista de anchos/offsets y verificación exhaustiva de S1–S10). Todas las suites (`make test`, `make test-ast` y `make test-semantic`) pasan con cero advertencias de compilación (`-Wall -Wextra`), dejando una base sólida para futuras fases de generación de código intermedio.
+El [informe en PDF](doc/Informe_LP.pdf) contiene las evidencias actualizadas de las tres fases. En la revisión de bran por consola para Windows, los 56 ejemplos dieron el resultado esperado. Se añadieron comprobaciones de rango para dimensiones, anchos y desplazamientos. La verificación de la interfaz GTK en Linux queda pendiente.

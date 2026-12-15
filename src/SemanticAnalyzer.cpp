@@ -1,6 +1,7 @@
 #include "SemanticAnalyzer.h"
 
-#include <cstdlib>
+#include <charconv>
+#include <limits>
 #include <sstream>
 
 namespace {
@@ -28,7 +29,10 @@ void collectDimensions(const ASTNodePtr& node, std::vector<int>& dims) {
     for (const auto& child : node->children) {
         if (child.role == "dimension" && child.node &&
             child.node->kind == ASTKind::Dimension) {
-            int val = std::atoi(child.node->value.c_str());
+            const auto& raw = child.node->value;
+            int val = 0;
+            const auto parsed = std::from_chars(raw.data(), raw.data() + raw.size(), val);
+            if (parsed.ec != std::errc{} || parsed.ptr != raw.data() + raw.size()) val = -1;
             dims.push_back(val);
         }
     }
@@ -99,7 +103,9 @@ TypeInfo SemanticAnalyzer::buildArrayType(const std::string& baseType,
     for (auto it = dimensions.rbegin(); it != dimensions.rend(); ++it) {
         int dim = *it;
         info.type = "array(" + std::to_string(dim) + ", " + info.type + ")";
-        info.width = dim * info.width;
+        if (dim <= 0 || info.width > std::numeric_limits<std::int64_t>::max() / dim)
+            return TypeInfo{"error", -1};
+        info.width *= dim;
     }
     return info;
 }
@@ -242,6 +248,8 @@ void SemanticAnalyzer::registerFunctionSignature(
     const std::string& fnName = fnNode->value;
     ASTNodePtr retTypeNode = findChild(fnNode, "returnType");
     TypeInfo retInfo = resolveTypeFromAST(retTypeNode);
+    if (retInfo.width < 0)
+        reportError(fnNode, "Dimensión inválida", fnName, "Tipo de retorno fuera de rango.");
 
     std::vector<std::string> paramTypes;
     for (const auto& param : findChildren(fnNode, "param")) {
@@ -290,6 +298,11 @@ void SemanticAnalyzer::analyzeFunction(const ASTNodePtr& fnNode) {
             continue;
         }
 
+        if (pInfo.width < 0 || pInfo.width > std::numeric_limits<std::int64_t>::max() - currentOffset_) {
+            reportError(param, "Dimensión inválida", paramName,
+                        "Dimensión no positiva o tamaño fuera del rango admitido.");
+            continue;
+        }
         symbolTable_.addTS(paramName, pInfo.type, pInfo.width, currentOffset_,
                            currentContext_, "parametro", param->token.line);
         currentOffset_ += pInfo.width;
@@ -332,17 +345,10 @@ void SemanticAnalyzer::analyzeVarDecl(const ASTNodePtr& varDeclNode) {
         const std::string& varName = decl->value;
         TypeInfo varInfo = resolveTypeFromAST(typeNode, decl);
 
-        // Validar dimensiones positivas si es arreglo.
-        std::vector<int> dims;
-        collectDimensions(typeNode, dims);
-        collectDimensions(decl, dims);
-        for (int d : dims) {
-            if (d <= 0) {
-                reportError(decl, "Dimensión inválida", varName,
-                            "El tamaño de dimensión del arreglo '" + varName +
-                                "' debe ser un entero positivo (se encontró " +
-                                std::to_string(d) + ").");
-            }
+        if (varInfo.width < 0 || varInfo.width > std::numeric_limits<std::int64_t>::max() - currentOffset_) {
+            reportError(decl, "Dimensión inválida", varName,
+                        "Dimensión no positiva o tamaño fuera del rango admitido.");
+            continue;
         }
 
         if (const SymbolEntry* existing =

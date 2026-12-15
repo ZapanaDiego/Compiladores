@@ -53,8 +53,8 @@ std::string SemanticSymbolTable::escape_json(const std::string& s) {
 
 bool SemanticSymbolTable::addTS(const std::string& name,
                                 const std::string& type,
-                                int width,
-                                int offset,
+                                std::int64_t width,
+                                std::int64_t offset,
                                 const std::string& context,
                                 const std::string& category,
                                 int line,

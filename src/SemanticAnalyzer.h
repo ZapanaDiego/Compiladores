@@ -4,13 +4,14 @@
 #include "AST.h"
 #include "SymbolTable.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 // Representa un tipo resuelto y su ancho fijo en bytes (sin usar sizeof).
 struct TypeInfo {
     std::string type;
-    int width = 0;
+    std::int64_t width = 0;
 };
 
 // Error semántico con línea, tipo de error, identificador/operación y descripción.
@@ -69,7 +70,7 @@ private:
     std::vector<SemanticError> errors_;
     std::string currentContext_ = "global";
     std::string currentReturnType_ = "void";
-    int currentOffset_ = 0;
+    std::int64_t currentOffset_ = 0;
 
     void reportError(int line, int col, const std::string& errorType,
                      const std::string& symbol, const std::string& message);
