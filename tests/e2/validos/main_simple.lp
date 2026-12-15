@@ -3,5 +3,5 @@ main() {
     int[5] datos;
     int x;
     x = datos[0] + 1;
-    return x;
+    return;
 }

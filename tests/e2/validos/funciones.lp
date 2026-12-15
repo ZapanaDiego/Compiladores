@@ -9,5 +9,5 @@ void main() {
     int x;
     x = func suma(2, 3);
     println(x);
-    return x;
+    return;
 }

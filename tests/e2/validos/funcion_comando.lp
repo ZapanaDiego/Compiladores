@@ -1,10 +1,10 @@
 // Llamada a función como comando.
 void saluda() {
     println("hola");
-    return 0;
+    return;
 }
 
 void main() {
     func saluda();
-    return 0;
+    return;
 }

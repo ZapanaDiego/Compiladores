@@ -6,5 +6,5 @@ void main() {
     scanf(datos[0], i);
     println("Valor", datos[0], 42);
     datos[1] = i + 1;
-    return 0;
+    return;
 }

@@ -1,6 +1,6 @@
 # AGENTS.md — LexLP Studio
 
-**Última actualización:** 2026-12-14 20:51:29 -0500
+**Última actualización:** 2026-12-14 20:53:24 -0500
 **Modelo:** Gemini 4 Neon
 **Estado:** Activo
 
@@ -333,6 +333,7 @@ arreglos por compatibilidad; el AST usa asociatividad por la izquierda.
 | 2026-12-14 | 20:48:35 | -0500 | Gemini 4 Neon | Iteración 5 (Reglas S1 y S8): implementada validación de identificadores declarados en ámbito visible (expresiones, asignaciones, `scanf`, `println`, índices) y validación de indexación de arreglos (`index` de tipo `int` y base `array(...)`, incluyendo multidimensionales). Verificado con `make` (0 warnings), `make test` y prueba unitaria S1/S8. | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
 | 2026-12-14 | 20:49:59 | -0500 | Gemini 4 Neon | Iteración 6 (Reglas S4, S5 y S6): implementada inferencia y validación de expresiones unarias/binarias aritméticas (`+`, `-`, `*`, `/` con promoción `int`+`float`->`float`, `%` solo enteros), lógicas (`&&`, `||`, `!` con `boolean`->`boolean`) y relacionales (`<`, `<=`, `>`, `>=`, `==`, `!=` -> `boolean`). Verificado con `make` (0 warnings), `make test` y prueba unitaria S4/S5/S6. | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
 | 2026-12-14 | 20:51:29 | -0500 | Gemini 4 Neon | Iteración 7 (Reglas S3, S7, S9 y S10): implementada validación de asignaciones (`int -> float` ok, `float -> int`/`texto -> int`/`void` rechazados), condiciones `boolean` en `if`/`while`, llamadas `func` (existencia, aridad y tipos de argumentos) y `return` (compatibilidad con tipo de retorno y rechazo de expresión en `void`), con recuperación para reportar múltiples errores. Verificado con `make` (0 warnings), `make test` y prueba unitaria (11 errores reportados). | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
+| 2026-12-14 | 20:53:24 | -0500 | Gemini 4 Neon | Iteración 8 (Integración en `src/main.cpp`): conectado pipeline Lexer -> Parser/AST -> SemanticAnalyzer; exportación de `output/tabla_simbolos.txt` (6 campos), `output/errores_semanticos.txt` y `output/resultado_semantico.txt`; salida CLI con errores semánticos, resultado global y código de salida; JSON IPC ampliado con `"semantic"` y `"semanticSymbols"`; actualizados `return <expr>;` en funciones `void` de `tests/e2/validos/*.lp` a `return;` para cumplir S10. Verificado con `make clean && make` (0 warnings), `make test`, `make test-ast` y pruebas CLI válido/inválido. | `src/main.cpp`, `tests/e2/validos/*.lp`, `AGENTS.md` |
 
 **Plantilla para nuevas entradas:**
 

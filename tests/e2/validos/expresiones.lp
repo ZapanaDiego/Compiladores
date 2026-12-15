@@ -9,5 +9,5 @@ void main() {
     if (a < b && !(c == 0) || a >= b) {
         c = -c + +a;
     }
-    return c;
+    return;
 }

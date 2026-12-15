@@ -1,5 +1,6 @@
 #include "Lexer.h"
 #include "Parser.h"
+#include "SemanticAnalyzer.h"
 #include "SymbolTable.h"
 
 #include <gtk/gtk.h>
@@ -42,6 +43,7 @@ static std::string escape_for_js(const std::string& s) {
 struct AnalysisResult {
     LexerOutput lexer;
     ParseResult parser;
+    SemanticResult semantic;
     bool outputs_ok = true;
 };
 
@@ -57,6 +59,15 @@ static AnalysisResult execute_analysis_and_export(const std::string& source_code
         // Evita errores sintácticos en cascada cuando el flujo léxico ya falló.
         parseResult.executed = false;
         parseResult.accepted = false;
+    }
+
+    SemanticResult semanticResult;
+    if (output.errors.empty() && parseResult.accepted && parseResult.ast) {
+        SemanticAnalyzer semanticAnalyzer;
+        semanticResult = semanticAnalyzer.analyze(parseResult.ast);
+    } else {
+        semanticResult.executed = false;
+        semanticResult.valid = false;
     }
 
     bool outputs_ok = true;
@@ -89,8 +100,13 @@ static AnalysisResult execute_analysis_and_export(const std::string& source_code
         }
     }
 
-    // Tabla de Símbolos (Formato exigido por la entrega)
-    if (!symTable.exportToFile("output/tabla_simbolos.txt")) {
+    // Tabla de Símbolos: 6 campos semánticos si se ejecutó la fase semántica,
+    // o tabla léxica como respaldo si falló el análisis léxico/sintáctico.
+    bool sym_ok = semanticResult.executed
+                      ? semanticResult.symbolTable.exportSemanticToFile(
+                            "output/tabla_simbolos.txt")
+                      : symTable.exportToFile("output/tabla_simbolos.txt");
+    if (!sym_ok) {
         std::cerr << "Error: No se pudo escribir output/tabla_simbolos.txt"
                   << std::endl;
         outputs_ok = false;
@@ -188,16 +204,54 @@ static AnalysisResult execute_analysis_and_export(const std::string& source_code
         }
     }
 
+    // Errores semánticos
+    std::ofstream out_sem_errors("output/errores_semanticos.txt");
+    if (!out_sem_errors.is_open()) {
+        std::cerr << "Error: No se pudo escribir output/errores_semanticos.txt"
+                  << std::endl;
+        outputs_ok = false;
+    } else {
+        out_sem_errors << "Línea\tTipo\tSímbolo\tDescripción\n";
+        for (const auto& e : semanticResult.errors) {
+            out_sem_errors << e.line << "\t" << e.errorType << "\t" << e.symbol
+                           << "\t" << e.message << "\n";
+        }
+        if (!out_sem_errors.good()) {
+            std::cerr << "Error al escribir output/errores_semanticos.txt"
+                      << std::endl;
+            outputs_ok = false;
+        }
+    }
+
+    // Resultado global del análisis semántico
+    std::ofstream out_sem_result("output/resultado_semantico.txt");
+    if (!out_sem_result.is_open()) {
+        std::cerr << "Error: No se pudo escribir output/resultado_semantico.txt"
+                  << std::endl;
+        outputs_ok = false;
+    } else {
+        out_sem_result << semanticResult.statusText() << "\n";
+        if (!out_sem_result.good()) {
+            std::cerr << "Error al escribir output/resultado_semantico.txt"
+                      << std::endl;
+            outputs_ok = false;
+        }
+    }
+
     json_output = output.to_json();
     if (!json_output.empty() && json_output.back() == '}') {
         json_output.pop_back();
         json_output += ",\"syntax\":" + parseResult.to_json();
         json_output += ",\"ast\":";
         json_output += parseResult.ast ? parseResult.ast->to_json() : "null";
+        json_output += ",\"semantic\":" + semanticResult.to_json();
+        json_output +=
+            ",\"semanticSymbols\":" + semanticResult.symbolTable.to_semantic_json();
         json_output += "}";
     }
 
-    return AnalysisResult{std::move(output), std::move(parseResult), outputs_ok};
+    return AnalysisResult{std::move(output), std::move(parseResult),
+                          std::move(semanticResult), outputs_ok};
 }
 
 static void print_lexical_errors(const std::vector<LexerError>& errors) {
@@ -211,6 +265,12 @@ static void print_syntax_errors(const std::vector<SyntaxError>& errors) {
     for (const auto& e : errors) {
         std::cerr << "Línea " << e.line << ", columna " << e.col
                   << " (sintáctico): " << e.message << "\n";
+    }
+}
+
+static void print_semantic_errors(const std::vector<SemanticError>& errors) {
+    for (const auto& e : errors) {
+        std::cerr << e.to_line() << "\n";
     }
 }
 
@@ -245,6 +305,13 @@ static int run_cli(const std::string& path) {
             std::cout << "AST guardado en output/ast.txt y output/ast.json"
                       << std::endl;
         }
+        if (result.semantic.executed) {
+            if (!result.semantic.valid) {
+                print_semantic_errors(result.semantic.errors);
+            }
+            std::cout << "Resultado semántico: "
+                      << result.semantic.statusText() << std::endl;
+        }
     }
 
     if (result.outputs_ok) {
@@ -254,7 +321,9 @@ static int run_cli(const std::string& path) {
                   << std::endl;
     }
 
-    return (result.parser.accepted && result.outputs_ok) ? 0 : 1;
+    return (result.parser.accepted && result.semantic.valid && result.outputs_ok)
+               ? 0
+               : 1;
 }
 
 static void on_script_message(WebKitUserContentManager* manager,

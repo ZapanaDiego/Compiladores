@@ -12,5 +12,5 @@ void main() {
     while (edad > 0) {
         edad = edad - 1;
     }
-    return edad;
+    return;
 }
