@@ -23,10 +23,10 @@ struct Token {
 #include "SymbolTable.h"
 
 enum class TokenType {
-    NUM_INT, NUM_DEC, ID, TEXTO,
+    NUM_INT, NUM_DEC, BOOL_LIT, CHAR_LIT, ID, TEXTO,
     KW_INT, KW_FLOAT, KW_CHAR, KW_BOOLEAN, KW_VOID,
     KW_IF, KW_ELSE, KW_FOR, KW_WHILE,
-    KW_SCANF, KW_PRINTLN, KW_MAIN, KW_RETURN,
+    KW_SCANF, KW_PRINTLN, KW_MAIN, KW_RETURN, KW_FUNC,
     ASSIGN,
     PLUS, MINUS, MULT, DIV, MOD,
     AND, OR, NOT,
@@ -39,6 +39,8 @@ inline std::string tokenTypeToString(TokenType type) {
     switch(type) {
         case TokenType::NUM_INT: return "NUM_INT";
         case TokenType::NUM_DEC: return "NUM_DEC";
+        case TokenType::BOOL_LIT: return "BOOL_LIT";
+        case TokenType::CHAR_LIT: return "CHAR_LIT";
         case TokenType::ID: return "ID";
         case TokenType::TEXTO: return "TEXTO";
         case TokenType::KW_INT: return "INT";
@@ -54,6 +56,7 @@ inline std::string tokenTypeToString(TokenType type) {
         case TokenType::KW_PRINTLN: return "PRINTLN";
         case TokenType::KW_MAIN: return "MAIN";
         case TokenType::KW_RETURN: return "RETURN";
+        case TokenType::KW_FUNC: return "FUNC";
         case TokenType::ASSIGN: return "=";
         case TokenType::PLUS: return "+";
         case TokenType::MINUS: return "-";
@@ -79,11 +82,11 @@ inline std::string tokenTypeToString(TokenType type) {
 }
 
 struct Token {
-    TokenType type;
+    TokenType type = TokenType::END_OF_FILE;
     std::string lexeme;
     int attribute = -1;
-    int line;
-    int col;
+    int line = 1;
+    int col = 1;
 
     std::string toString() const {
         if (type == TokenType::ID) {

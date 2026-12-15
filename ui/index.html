@@ -17,11 +17,19 @@
     <div class="actions">
       <select id="sampleSelect" class="select-picker" onchange="loadSelectedSample()">
         <option value="" disabled selected>Seleccionar prueba (.lp)...</option>
+        <option value="syntax_valid">Sintaxis válida (Entregable 1)</option>
+        <option value="syntax_invalid">Sintaxis inválida (falta ;)</option>
         <option value="basic">Prueba Básica (prueba_basica.lp)</option>
         <option value="complete">Prueba Completa (prueba_completa.lp)</option>
         <option value="errors">Prueba de Errores (prueba_errores.lp)</option>
         <option value="edge_cases">Casos Límite (prueba_limite.lp)</option>
         <option value="standard">Ejemplo Estándar LP (@errorLexico)</option>
+        <option value="e2_integral">E2: Integral (if/else, while, return)</option>
+        <option value="e2_funciones">E2: Funciones y llamadas</option>
+        <option value="e2_io">E2: Entrada/Salida y arreglos</option>
+        <option value="sem_valid">Semántico válido (tipos, arreglos y funciones)</option>
+        <option value="sem_invalid_s1_s3">Semántico inválido (S1, S2, S3)</option>
+        <option value="sem_invalid_expr_ctrl">Semántico inválido (S4-S10)</option>
       </select>
       <button class="btn btn-primary" onclick="executeAnalysis()">▶ Analizar Código</button>
     </div>
@@ -37,7 +45,8 @@
         <span id="lineColCounter" class="status-indicator">L: 1 | C: 1</span>
       </div>
       <div class="editor-wrapper">
-        <textarea id="codeEditor" spellcheck="false" placeholder="Recuerda que este proyecto esta echo para que Carlos sea un pro en Lenguajes de Programación, por eso tienes que escribir algo aqui! :D 😀"></textarea>
+        <div id="lineNumbers" class="line-numbers" aria-hidden="true">1</div>
+        <textarea id="codeEditor" spellcheck="false" wrap="off" aria-label="Código fuente LP" placeholder="Recuerda que este proyecto esta echo para que Carlos sea un pro en Lenguajes de Programación, por eso tienes que escribir algo aqui! :D 😀"></textarea>
       </div>
     </section>
 
@@ -52,6 +61,15 @@
         </button>
         <button class="tab-btn" data-tab="tab-errors">
           Errores Léxicos <span id="errorCount" class="badge-count error-badge">0</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-syntax">
+          Sintáctico <span id="syntaxCount" class="badge-count">0</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-ast">
+          AST <span id="astCount" class="badge-count">0</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-semantic">
+          Semántico <span id="semanticCount" class="badge-count error-badge">0</span>
         </button>
       </nav>
 
@@ -200,15 +218,19 @@ if contador >= 10.5 {
         <!-- Pestaña 2: Tabla de Símbolos -->
         <div id="tab-symbols" class="tab-pane">
           <div class="table-scroll">
-            <table class="data-table">
+            <table class="data-table symbols-table">
               <thead>
                 <tr>
-                  <th>Posición</th>
-                  <th>Identificador (ID)</th>
+                  <th>Nombre</th>
+                  <th>Tipo</th>
+                  <th>Ancho</th>
+                  <th>Offset</th>
+                  <th>Contexto</th>
+                  <th>Categoría</th>
                 </tr>
               </thead>
               <tbody id="symbolTableBody">
-                <tr><td colspan="2" class="empty-cell">No hay identificadores registrados.</td></tr>
+                <tr><td colspan="6" class="empty-cell">No hay símbolos registrados.</td></tr>
               </tbody>
             </table>
           </div>
@@ -232,12 +254,72 @@ if contador >= 10.5 {
             </table>
           </div>
         </div>
+        <!-- Pestaña 4: Resultado Sintáctico -->
+        <div id="tab-syntax" class="tab-pane">
+          <div id="syntaxResult" class="syntax-result syntax-skipped">
+            Ejecuta el análisis para conocer el resultado sintáctico.
+          </div>
+          <div class="table-scroll">
+            <table class="data-table syntax-table">
+              <thead>
+                <tr>
+                  <th>Línea</th>
+                  <th>Columna</th>
+                  <th>Encontrado</th>
+                  <th>Esperado</th>
+                  <th>Mensaje</th>
+                </tr>
+              </thead>
+              <tbody id="syntaxTableBody">
+                <tr><td colspan="5" class="empty-cell">Sin errores sintácticos.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <!-- Pestaña 5: Árbol de Sintaxis Abstracta -->
+        <div id="tab-ast" class="tab-pane">
+          <div class="view-header">
+            <p>Árbol de sintaxis abstracta generado por el parser.</p>
+          </div>
+          <div id="astContainer" class="ast-tree">
+            <div class="empty-state">Ejecuta el análisis para generar el AST.</div>
+          </div>
+        </div>
+        <!-- Pestaña 6: Análisis Semántico -->
+        <div id="tab-semantic" class="tab-pane">
+          <div id="semanticResult" class="syntax-result syntax-skipped">
+            Ejecuta el análisis para conocer el resultado semántico.
+          </div>
+          <div class="table-scroll">
+            <table class="data-table semantic-table">
+              <thead>
+                <tr>
+                  <th>Línea</th>
+                  <th>Columna</th>
+                  <th>Tipo</th>
+                  <th>Símbolo</th>
+                  <th>Descripción</th>
+                </tr>
+              </thead>
+              <tbody id="semanticTableBody">
+                <tr><td colspan="5" class="empty-cell">Sin errores semánticos.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
 
   </main>
 
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+  <!-- GIF de Carlos, siempre visible en la esquina inferior derecha -->
+  <img src="carlos-gif.gif" alt="Carlos" title="Carlos" class="corner-gif"
+       draggable="false" loading="eager">
+
+>>>>>>> main
   <script src="app.js"></script>
 =======
         function getTokenClass(type) {

@@ -1,35 +1,34 @@
-# LexLP Studio — Analizador Léxico (Lenguaje LP)
+# LexLP Studio — Analizador Léxico, Sintáctico y Semántico (Lenguaje LP)
 
 [![Lenguaje](https://img.shields.io/badge/C%2B%2B-17-blue.svg)](https://isocpp.org/)
 [![GUI](https://img.shields.io/badge/GUI-GTK%203%20%2B%20WebKit2GTK-green.svg)](https://www.gtk.org/)
 [![Frontend](https://img.shields.io/badge/Frontend-HTML5%20%2F%20CSS3%20%2F%20JS-orange.svg)](https://developer.mozilla.org/)
 
+**LexLP Studio** implementa el *front-end* completo del compilador (Fases 1, 2 y 3: **Análisis Léxico**, **Análisis Sintáctico + AST** y **Análisis Semántico + Tabla de Símbolos**) para el lenguaje de programación **LP**.
 
-**LexLP Studio** es el analizador léxico (Fase 1 del compilador) para el lenguaje de programación personalizado **LP**.
-
-El proyecto implementa una arquitectura híbrida de alto desempeño: un **backend en C++17** que procesa el flujo léxico, gestiona la tabla de símbolos y detecta errores en una sola pasada, conectado mediante un **puente IPC nativo (GTK 3 + WebKit2GTK)** a una **interfaz gráfica moderna (UI)** desarrollada con tecnologías web. Además, cuenta con un **modo CLI** optimizado para evaluación y pruebas automatizadas por terminal.
+El proyecto combina un **backend en C++17** conectado mediante un **puente IPC nativo (GTK 3 + WebKit2GTK)** a una **interfaz gráfica interactiva (UI)** en HTML/CSS/JS, junto con un **modo CLI** orientado a pruebas automatizadas y evaluación por terminal.
 
 ---
 
 ## 🚀 Características Principales
 
-* **Motor Léxico Integral (C++17):**
-  * Reconocimiento según la regla del prefijo más largo (*Maximal Munch*) y autómatas finitos deterministas (DFA).
-  * Soporte de *lookahead* para resolver operadores de 1 y 2 caracteres (`=`, `==`, `!`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `/`, `//`).
-  * Normalización automática de comillas tipográficas UTF-8 (`“ ”`) a comillas dobles estándar (`"`).
-  * Filtrado y descarte transparente de comentarios de una línea (`//.*\n`) actualizando filas y columnas.
-* **Manejo Robusto de Errores Léxicos (Sin Falsos Positivos):**
-  * **Números mal formados consolidados:** Cadenas inválidas como `1.2.3`, `1..2`, `42.` o `123abc` son absorbidas como un único error léxico en lugar de dividirse erróneamente en tokens parciales.
-  * **Identificadores inválidos agrupados:** Variables ilegales como `@variableInvalida` o `$precio` se marcan completas como error léxico, evitando contaminar la tabla de símbolos o emitir tokens `<ID>` falsos.
-  * **Cadenas no cerradas:** Detección de constantes de texto que no cierran comillas antes del salto de línea o fin de archivo.
-* **Tabla de Símbolos en Tiempo Real:**
-  * Almacenamiento en estructura híbrida (`std::unordered_map` y `std::vector`) para inserción y búsqueda en $O(1)$ garantizando orden secuencial sin identificadores duplicados.
-  * Asociación de atributos posicionales en el formato `<ID, pos>`.
-* **Doble Modo de Ejecución:**
-  * **Modo GUI (Escritorio):** IDE interactivo con selector desplegable de pruebas, visor de tokens por categorías, tabla de símbolos y lista de errores en vivo.
-  * **Modo CLI (Terminal):** Ejecución directa (`./lexlp archivo.lp`) diseñada para calificación automatizada.
-* **Exportación Automática a Disco (`output/`):**
-  * Genera tras cada análisis los archivos exigidos para la entrega: `tokens.txt`, `tabla_simbolos.txt` y `errores.txt`.
+* **Fase 1 — Analizador Léxico (`src/Lexer.*`):**
+  * Reconocimiento por prefijo más largo (*Maximal Munch*) con *lookahead* para operadores de 1 y 2 caracteres (`=`, `==`, `!`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `/`, `//`).
+  * Literales numéricos (`NUM_INT`, `NUM_DEC`), cadenas (`TEXTO`, normalizando comillas tipográficas UTF-8 `“ ”`), booleanos (`BOOL_LIT`: `true`/`false`) y caracteres (`CHAR_LIT`: `'a'`, escapes `\n`, `\t`, `\'`, `\\`).
+  * Consolidación de errores léxicos sin falsos positivos (`1.2.3`, `42.`, `123abc`, `@var`, `$precio`, cadenas o caracteres sin cerrar).
+  * Tabla léxica de identificadores en $O(1)$ con salida `<ID, pos>`.
+* **Fase 2 — Analizador Sintáctico y AST (`src/Parser.*`, `src/AST.*`):**
+  * Parser por descenso recursivo predictivo que consume directamente los tokens del lexer.
+  * Cobertura completa de la gramática de LP: funciones, parámetros, `main`, bloques, declaraciones (arreglos prefijos `int[3][4] m` y postfijos `int m[3][4]`), asignaciones, expresiones con precedencia, `scanf`, `println`, `if/else`, `while`, `func` y `return` (con o sin expresión).
+  * Recuperación de errores sintácticos y construcción del **AST** exportado a `output/ast.txt` y `output/ast.json`.
+* **Fase 3 — Analizador Semántico y Tabla de Símbolos (`src/SemanticAnalyzer.*`, `src/SymbolTable.*`):**
+  * Tabla de símbolos semántica de **6 campos**: `Nombre`, `Tipo`, `Ancho`, `Offset`, `Contexto` y `Categoría`.
+  * Tamaños fijos independientes de arquitectura (`char=1`, `boolean=1`, `int=4`, `float=8`, `void=0`) y construcción recursiva de arreglos multidimensionales `array(N, T)` con `width = N * width(T)`.
+  * Ámbitos independientes por función (`context = id`) y programa principal (`context = "main"`), reiniciando `offset = 0` en cada función.
+  * Validación de las reglas **S1–S10** con recuperación para reportar múltiples errores en una sola pasada y promoción implícita `int -> float` (rechazando `float -> int` y `texto -> int`).
+* **Doble Modo de Ejecución (GUI y CLI):**
+  * **GUI:** Editor con numeración de líneas, selector de pruebas (léxicas, E1, E2 y semánticas) y 6 pestañas: **Tokens**, **Tabla de Símbolos (6 columnas)**, **Errores Léxicos**, **Sintáctico**, **AST** y **Semántico**.
+  * **CLI:** `./lexlp archivo.lp` con exportación automática en `output/` y código de salida determinista.
 
 ---
 
@@ -37,89 +36,182 @@ El proyecto implementa una arquitectura híbrida de alto desempeño: un **backen
 
 ```text
 .
-├── Makefile                # Script de compilación (g++ C++17, GTK 3, WebKit2GTK)
-├── README.md               # Documentación general del proyecto
-├── lexlp                   # Binario ejecutable compilado
-├── output/                 # Reportes generados en texto plano
-│   ├── errores.txt         # Reporte tabulado de errores léxicos
-│   ├── tabla_simbolos.txt  # Tabla de símbolos con identificadores únicos
-│   └── tokens.txt          # Secuencia lineal continua de tokens
-├── src/                    # Código fuente del motor en C++
-│   ├── Lexer.h / .cpp      # Escáner léxico, DFA, lookahead y reglas
-│   ├── SymbolTable.h / .cpp# Tabla de símbolos (hash map + vector)
-│   ├── Token.h / .cpp      # Estructuras Token, LexerError y TokenType
-│   └── main.cpp            # Punto de entrada, modo CLI y ventana GTK/WebKit
-├── tests/                  # Suites de prueba oficiales en lenguaje LP
-│   ├── prueba_basica.lp    # Aritmética, variables y salida básica
-│   ├── prueba_completa.lp  # Cobertura integral de tipos, control y operadores
-│   ├── prueba_errores.lp   # Símbolos inválidos (@, $), 1.2.3, cadenas abiertas
-│   └── prueba_limite.lp    # Casos límite (guiones bajos, números mal formados)
-└── ui/                     # Frontend de la interfaz gráfica
-    ├── app.js              # Lógica de cliente, puente IPC y renderizado dinámico
-    ├── index.html          # Vista HTML del editor y paneles de resultados
-    └── style.css           # Estilos visuales con tema oscuro tipo IDE
+├── Makefile                    # Compilación C++17 + GTK3 + WebKit2GTK y suites de prueba
+├── README.md                   # Documentación general del proyecto
+├── AGENTS.md                   # Bitácora técnica y reglas para agentes
+├── actualizacion.md            # Documentación histórica del Entregable 1
+├── informe_entregable2.md      # Informe técnico del Entregable 2 (Parser y AST)
+├── informe_final.md            # Informe técnico final integral (Léxico, Sintáctico y Semántico)
+├── lexlp                       # Binario ejecutable compilado (generado)
+├── output/                     # Reportes generados tras cada ejecución (no versionar)
+│   ├── tokens.txt              # Secuencia lineal de tokens (<TIPO>, <ID, pos>)
+│   ├── tabla_simbolos.txt      # Tabla de símbolos semántica de 6 campos (o respaldo léxico)
+│   ├── errores.txt             # Errores léxicos
+│   ├── errores_sintacticos.txt # Errores sintácticos
+│   ├── resultado_sintactico.txt# ACEPTADO / RECHAZADO / NO EJECUTADO
+│   ├── ast.txt                 # AST en texto con roles
+│   ├── ast.json                # AST en JSON para la GUI
+│   ├── errores_semanticos.txt  # Errores semánticos (Línea, Tipo, Símbolo, Descripción)
+│   └── resultado_semantico.txt # PROGRAMA SEMÁNTICAMENTE VÁLIDO / INVÁLIDO / NO EJECUTADO
+├── src/                        # Motor del compilador en C++17
+│   ├── Lexer.h / .cpp          # Escáner léxico
+│   ├── Parser.h / .cpp         # Parser por descenso recursivo
+│   ├── AST.h / .cpp            # Nodos AST y serialización texto/JSON
+│   ├── SemanticAnalyzer.h/.cpp # Analizador semántico (tipos, anchos, offsets, S1-S10)
+│   ├── SymbolTable.h / .cpp    # SymbolTable (léxica) y SemanticSymbolTable (6 campos)
+│   ├── Token.h / .cpp          # Token, TokenType y LexerError
+│   └── main.cpp                # Pipeline completo, CLI, exportación y ventana GTK/WebKit
+├── tests/                      # Suites de prueba en lenguaje LP
+│   ├── prueba_*.lp             # Pruebas léxicas históricas
+│   ├── sintactico/             # Casos válidos e inválidos (Entregable 1)
+│   ├── e2/                     # Casos válidos e inválidos (Entregable 2)
+│   └── semantico/              # Casos válidos (6) e inválidos (14) del analizador semántico
+└── ui/                         # Frontend de la GUI
+    ├── index.html              # Vista con editor y 6 pestañas de resultados
+    ├── app.js                  # Puente IPC, muestras y renderizado DOM seguro
+    ├── style.css               # Tema oscuro tipo IDE
+    └── carlos-gif.gif          # GIF decorativo en la esquina inferior derecha
 ```
 
 ---
 
-## 📜 Especificación de Tokens y Expresiones Regulares
-
-| Expresión Regular | Token Generado | Formato de Salida | Categoría |
-| :--- | :---: | :---: | :--- |
-| `D = [0-9]` *(Auxiliar)* | — | — | Dígito numérico |
-| `L = [a-zA-Z_]` *(Auxiliar)* | — | — | Carácter de identificador |
-| `NUM_INT = D+` | `NUM_INT` | `<NUM_INT>` | Número entero |
-| `NUM_DEC = D+\.D+` | `NUM_DEC` | `<NUM_DEC>` | Número decimal |
-| `ID = L(L\|D)*` | `ID` | `<ID, pos>` | Identificador *(con posición en tabla)* |
-| `TEXTO = “.*”` o `".*"` | `TEXTO` | `<TEXTO>` | Constante de texto |
-| `int`, `float`, `char`, `boolean`, `void` | `INT`, `FLOAT`, etc. | `<TIPO>` | Palabras reservadas (Tipos) |
-| `if`, `else`, `for`, `while` | `IF`, `ELSE`, etc. | `<PALABRA>` | Palabras reservadas (Control) |
-| `scanf`, `println`, `main`, `return` | `SCANF`, `PRINTLN`, etc. | `<PALABRA>` | Palabras reservadas (E/S y función) |
-| `COMENT = //.*\n` | *(Ignorado)* | — | Comentario de una línea *(sin token)* |
-| `=` | `=` | `<=>` | Operador de asignación |
-| `+`, `-`, `*`, `/`, `%` | `+`, `-`, `*`, `/`, `%` | `<+>`, `<->`, etc. | Operadores aritméticos |
-| `&&`, `\|\|`, `!` | `&&`, `\|\|`, `!` | `<&&>`, `<\|\|>`, `<!>` | Operadores lógicos |
-| `COMP = > \| >= \| < \| <= \| != \| ==` | `COMP` | `<COMP>` | Operadores de comparación / relacionales |
-| `(`, `)`, `[`, `]`, `{`, `}`, `,`, `;` | `(`, `)`, etc. | `<(>`, `<;>`, etc. | Símbolos especiales / delimitadores |
-
----
-
-## ⚙️ Arquitectura y Flujo de Comunicación
+## ⚙️ Arquitectura y Flujo del Compilador
 
 ```mermaid
 flowchart TD
     subgraph UI ["Frontend (ui/)"]
         EDITOR["Editor de Código Fuente"]
         SELECTOR["Desplegable de Pruebas (.lp)"]
-        TABS["Pestañas: Tokens | Símbolos | Errores"]
+        TABS["Pestañas: Tokens | Tabla de Símbolos (6 campos) | Errores | Sintáctico | AST | Semántico"]
         JS["app.js (Bridge IPC)"]
-        
+
         SELECTOR -->|Carga prueba| EDITOR
         EDITOR -->|postMessage 'ipc'| JS
         JS -->|Renderiza DOM| TABS
     end
 
-    subgraph Backend ["Backend C++ (src/)"]
-        MAIN["main.cpp (Servidor GTK / WebKit / CLI)"]
+    subgraph Backend ["Backend C++17 (src/)"]
+        MAIN["main.cpp (CLI / GTK + WebKit2GTK)"]
         LEXER["Lexer::analyze()"]
-        SYMTABLE["SymbolTable"]
-        
+        LEXSYM["SymbolTable (léxica)"]
+        PARSER["Parser::parse()"]
+        AST["AST"]
+        SEM["SemanticAnalyzer::analyze()"]
+        SEMSYM["SemanticSymbolTable (6 campos)"]
+
         MAIN --> LEXER
-        LEXER --> SYMTABLE
+        LEXER --> LEXSYM
+        LEXER --> PARSER
+        PARSER --> AST
+        AST --> SEM
+        SEM --> SEMSYM
     end
 
-    subgraph Output ["Archivos de Salida (output/)"]
+    subgraph Output ["Reportes en Disco (output/)"]
         TOK["tokens.txt"]
         SYM["tabla_simbolos.txt"]
         ERR["errores.txt"]
+        ESYN["errores_sintacticos.txt"]
+        RSYN["resultado_sintactico.txt"]
+        ASTF["ast.txt / ast.json"]
+        ESEM["errores_semanticos.txt"]
+        RSEM["resultado_semantico.txt"]
     end
 
-    JS -- "Código fuente" --> MAIN
-    MAIN -- "Resultados (JSON)" --> JS
+    JS -- "Código fuente LP" --> MAIN
+    MAIN -- "JSON (tokens, symbols, errors, syntax, ast, semantic, semanticSymbols)" --> JS
     MAIN --> TOK
     MAIN --> SYM
     MAIN --> ERR
+    MAIN --> ESYN
+    MAIN --> RSYN
+    MAIN --> ASTF
+    MAIN --> ESEM
+    MAIN --> RSEM
 ```
+
+---
+
+## 📜 Fase 1: Especificación Léxica
+
+| Expresión Regular | Token | Salida | Categoría |
+| :--- | :---: | :---: | :--- |
+| `NUM_INT = [0-9]+` | `NUM_INT` | `<NUM_INT>` | Entero |
+| `NUM_DEC = [0-9]+\.[0-9]+` | `NUM_DEC` | `<NUM_DEC>` | Decimal |
+| `BOOL_LIT = true \| false` | `BOOL_LIT` | `<BOOL_LIT>` | Constante booleana |
+| `CHAR_LIT = '(\\. \| [^'\\\n])'` | `CHAR_LIT` | `<CHAR_LIT>` | Constante de carácter |
+| `TEXTO = ".*"` o `“.*”` | `TEXTO` | `<TEXTO>` | Constante de texto |
+| `ID = [a-zA-Z_][a-zA-Z0-9_]*` | `ID` | `<ID, pos>` | Identificador |
+| `int`, `float`, `char`, `boolean`, `void` | `INT`, `FLOAT`, ... | `<TIPO>` | Tipos de dato |
+| `if`, `else`, `while`, `for` | `IF`, `ELSE`, ... | `<PALABRA>` | Control de flujo |
+| `scanf`, `println`, `main`, `return`, `func` | `SCANF`, ... | `<PALABRA>` | E/S, principal y funciones |
+| `//.*\n` | *(Ignorado)* | — | Comentario de línea |
+| `=`, `+`, `-`, `*`, `/`, `%`, `&&`, `\|\|`, `!` | Operadores | `<=>`, `<+>`, ... | Operadores |
+| `COMP = > \| >= \| < \| <= \| != \| ==` | `COMP` | `<COMP>` | Relacionales |
+| `(`, `)`, `[`, `]`, `{`, `}`, `,`, `;` | Delimitadores | `<(>`, `<;>`, ... | Símbolos especiales |
+
+---
+
+## 🧩 Fase 2: Analizador Sintáctico y AST
+
+El parser (`src/Parser.*`) utiliza **descenso recursivo predictivo** sobre el flujo de tokens:
+
+- **Gramática cubierta:** `PROGRAMA`, `LISTA_FUNCIONES`, `DECLARACION_FUNCION`, `PARAMETROS`, `PRINCIPAL`, `BLOQUE`, `LISTA_VARIABLES`, `LISTA_ID`, `ASIGNACION`, `COMPLEMENTO`, `FUNCION`, `LECTURA` (`scanf`), `ESCRITURA` (`println`), `SELECCION` (`if`/`else`), `MIENTRAS` (`while`), `RETORNO` (`return [EXPRESION];`) y jerarquía completa de expresiones.
+- **Extensiones de compatibilidad:** `void` opcional en `main()`, dimensiones prefijas (`int[3][4] m;`) y postfijas (`int m[3][4];`, incluyendo listas `int a[5], b[10];` y parámetros), asignación a arreglos (`datos[i] = ...;`), `;` opcional tras `func` como comando y `return;` vacío para funciones `void`.
+- **AST (`src/AST.*`):** nodos tipados (`Program`, `Function`, `Main`, `Block`, `VarDecl`, `Declarator`, `Type`, `Dimension`, `Param`, `Assign`, `Read`, `Write`, `If`, `While`, `Return`, `Call`, `Binary`, `Unary`, `Literal`, `Identifier`, `Index`) con roles semánticos (`condition`, `then`, `else`, `body`, `left`, `right`, etc.) y asociatividad por la izquierda en operadores binarios.
+
+---
+
+## 🧠 Fase 3: Analizador Semántico y Tabla de Símbolos
+
+El analizador semántico (`src/SemanticAnalyzer.*`) se ejecuta únicamente cuando las fases léxica y sintáctica concluyen sin errores; en caso contrario reporta `ANÁLISIS SEMÁNTICO NO EJECUTADO`.
+
+### Atributos Semánticos y Reglas 3.1 – 3.6
+
+- **Atributos manejados:** `type` (tipo de dato), `width` (ancho en bytes), `context` (ámbito: `"global"`, nombre de función o `"main"`), `offset` (desplazamiento relativo acumulado por ámbito) y `lexval` (nombre/lexema).
+- **3.1 / 3.2 — Contextos y desplazamiento (`offset`):**
+  - Las funciones se registran en `"global"` (`width = 0`, `offset = 0`, `category = "funcion"`).
+  - Cada función establece `context = id` y reinicia `offset = 0`; `main` establece `context = "main"` y reinicia `offset = 0`.
+- **3.3 — Tamaños fijos de tipos básicos (sin depender de `sizeof`):**
+
+  | Tipo | Ancho (`width`) |
+  | :--- | :---: |
+  | `char` | `1` byte |
+  | `boolean` | `1` byte |
+  | `int` | `4` bytes |
+  | `float` | `8` bytes |
+  | `void` | `0` bytes |
+
+- **3.4 — Arreglos unidimensionales y multidimensionales:**
+  - Construcción recursiva de derecha a izquierda: `int[3][4]` o `int m[3][4]` genera `type = array(3, array(4, int))` y `width = 3 * (4 * 4) = 48` bytes.
+- **3.5 / 3.6 — Declaración e inserción en Tabla de Símbolos (`addTS`):**
+  - Cada parámetro o variable declarada se valida contra duplicados en su contexto, se inserta con el `offset` actual y actualiza `offset = offset + width`.
+
+### Tabla de Símbolos Semántica (6 Campos)
+
+| Campo | Descripción | Ejemplo |
+| :--- | :--- | :--- |
+| `Nombre` | Identificador del símbolo | `matriz` |
+| `Tipo` | Tipo básico o `array(N, T)` | `array(3, array(4, int))` |
+| `Ancho` | Tamaño en bytes | `48` |
+| `Offset` | Desplazamiento dentro de su contexto | `0` |
+| `Contexto` | `"global"`, nombre de función o `"main"` | `main` |
+| `Categoría` | `funcion`, `parametro` o `variable` | `variable` |
+
+### Reglas de Validación Semántica (S1 – S10)
+
+| Regla | Descripción | Comportamiento implementado |
+| :---: | :--- | :--- |
+| **S1** | Declaración previa de identificadores | Todo identificador usado en expresiones, asignaciones, `scanf`, `println` e índices debe existir en el contexto visible. |
+| **S2** | Unicidad en el mismo contexto | Rechaza funciones duplicadas en `"global"`, parámetros duplicados, variables redeclaradas y colisiones parámetro/variable en el mismo ámbito. |
+| **S3** | Compatibilidad de tipos en asignaciones | Permite tipos iguales y promoción `int -> float`. Rechaza `float -> int`, `texto -> int` y asignaciones de `void`. |
+| **S4** | Expresiones aritméticas | `+`, `-`, `*`, `/` requieren operandos numéricos (`int`/`float`) con promoción a `float`; `%` exige ambos `int`. |
+| **S5** | Expresiones lógicas | `&&`, `||` y `!` requieren operandos `boolean` y retornan `boolean`. |
+| **S6** | Expresiones relacionales | `<`, `<=`, `>`, `>=`, `==`, `!=` exigen tipos comparables (`int`/`float` entre sí) y retornan `boolean`. |
+| **S7** | Condiciones de control | Las condiciones de `if` y `while` deben evaluarse estrictamente a tipo `boolean`. |
+| **S8** | Indexación de arreglos | El índice debe ser `int` y la expresión base debe ser `array(...)`; soporta arreglos multidimensionales y detecta sobre-indexación. |
+| **S9** | Llamadas a funciones (`func`) | Verifica que la función exista, que la cantidad de argumentos coincida y que cada argumento sea asignable al tipo del parámetro (`int -> float` permitido). |
+| **S10** | Sentencia `return` | En funciones `void` solo se permite `return;` vacío; en funciones con tipo se exige expresión compatible con el tipo de retorno. |
 
 ---
 
@@ -127,36 +219,37 @@ flowchart TD
 
 ### Prerrequisitos (Linux)
 
-El proyecto requiere un compilador con soporte para **C++17** y las librerías de desarrollo de **GTK+ 3** y **WebKit2GTK** (versión 4.1 o 4.0):
+Compilador con **C++17** (`g++`), `make`, `pkg-config`, **GTK+ 3** y **WebKit2GTK 4.1**:
 
-#### En Ubuntu / Debian / Linux Mint:
 ```bash
+# Ubuntu / Debian / Linux Mint
 sudo apt update
 sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
-# Si tu distribución utiliza la rama 4.0:
-# sudo apt install libwebkit2gtk-4.0-dev
-```
 
-#### En Arch Linux / Manjaro:
-```bash
+# Arch Linux / Manjaro
 sudo pacman -S base-devel pkgconf gtk3 webkit2gtk-4.1
-```
 
-#### En Fedora / RHEL:
-```bash
+# Fedora / RHEL
 sudo dnf install gcc-c++ make pkgconfig gtk3-devel webkit2gtk4.1-devel
 ```
 
-### Compilación
-
-Para compilar el proyecto y generar el binario ejecutable `lexlp`:
+### Compilación y Pruebas Automatizadas
 
 ```bash
-# Compilación estándar
+# Compilar
 make
 
-# Limpieza y recompilación completa desde cero
+# Recompilar desde cero
 make clean && make
+
+# Ejecutar pruebas sintácticas + semánticas de E1 y E2
+make test
+
+# Verificar generación y validez JSON del AST
+make test-ast
+
+# Ejecutar suite completa del analizador semántico (6 válidos + 14 inválidos)
+make test-semantic
 ```
 
 ---
@@ -164,56 +257,72 @@ make clean && make
 ## 🚀 Uso del Programa
 
 ### 1. Modo Gráfico (GUI)
-Ejecuta el binario sin argumentos:
+
 ```bash
 ./lexlp
 ```
-1. En la barra superior, usa el **menú desplegable** para elegir cualquiera de las pruebas disponibles (`prueba_basica.lp`, `prueba_completa.lp`, `prueba_errores.lp`, `prueba_limite.lp` o el ejemplo estándar).
-2. Modifica o escribe código libremente en el panel izquierdo.
-3. Presiona **▶ Analizar Código**.
-4. Revisa los resultados en las pestañas derechas:
-   * **Tokens:** Etiquetas coloreadas con formato `<TIPO>` o `<ID, pos>`.
-   * **Tabla de Símbolos:** Relación `Posición` e `Identificador`.
-   * **Errores Léxicos:** Tabla con `Línea`, `Columna`, `Lexema` y estado `ERROR_LEXICO`.
+
+1. Selecciona una prueba en el desplegable superior (incluye muestras de **Semántico válido**, **Semántico inválido S1-S3** y **Semántico inválido S4-S10**).
+2. Edita o escribe código LP en el editor con numeración de líneas y contador `L: línea | C: columna`.
+3. Presiona **▶ Analizar Código** y explora las 6 pestañas:
+   - **Tokens:** secuencia coloreada `<TIPO>` y `<ID, pos>`.
+   - **Tabla de Símbolos:** tabla de 6 columnas (`Nombre`, `Tipo`, `Ancho`, `Offset`, `Contexto`, `Categoría`).
+   - **Errores Léxicos:** línea, columna, lexema y estado `ERROR_LEXICO`.
+   - **Sintáctico:** estado global y tabla de errores del parser.
+   - **AST:** árbol jerárquico expandible/colapsable.
+   - **Semántico:** banner (`PROGRAMA SEMÁNTICAMENTE VÁLIDO` / `INVÁLIDO` / `ANÁLISIS SEMÁNTICO NO EJECUTADO`), contador y tabla detallada de errores.
 
 ### 2. Modo Consola (CLI)
-Ideal para pruebas automatizadas y corrección docente por lotes:
+
 ```bash
-./lexlp tests/prueba_basica.lp
-./lexlp tests/prueba_completa.lp
-./lexlp tests/prueba_errores.lp
-./lexlp tests/prueba_limite.lp
+# Pruebas semánticas válidas
+./lexlp tests/semantico/validos/02_arreglos_offsets.lp
+./lexlp tests/semantico/validos/06_integral_semantico.lp
+
+# Pruebas semánticas inválidas (reglas S1-S10)
+./lexlp tests/semantico/invalidos/ej1_no_declarada.lp
+./lexlp tests/semantico/invalidos/ej3_incompatibilidad_tipos.lp
+./lexlp tests/semantico/invalidos/multiples_errores.lp
+
+# Pruebas E1 y E2
+./lexlp tests/sintactico/valido_minimo.lp
+./lexlp tests/e2/validos/integral.lp
 ```
-El analizador procesará el archivo fuente, imprimirá un mensaje de confirmación y escribirá las salidas en la carpeta `output/`.
 
----
+**Códigos de salida CLI:**
 
-## 🧪 Casos de Prueba Incluidos (`tests/`)
-
-* **[`tests/prueba_basica.lp`](tests/prueba_basica.lp):** Declaración de variables `int` y `float`, operadores aritméticos básicos (`+`, `*`), cadenas de texto y llamada a `println`.
-* **[`tests/prueba_completa.lp`](tests/prueba_completa.lp):** Cobertura exhaustiva de palabras clave, tipos (`char`, `boolean`), arreglos unidimensionales (`datos[10]`), bucles `while`/`for`, condicionales `if`/`else`, operadores lógicos compuestos (`&&`, `||`, `!`), comparaciones relacionales (`<=`, `>=`, `!=`) y comentarios.
-* **[`tests/prueba_errores.lp`](tests/prueba_errores.lp):** Verificación de detección de símbolos no permitidos (`@variableInvalida`, `$precio`), operadores lógicos solitarios (`&`, `|`), números mal formados (`1.2.3`) y cadenas no cerradas.
-* **[`tests/prueba_limite.lp`](tests/prueba_limite.lp):** Casos límite (*edge cases*): identificadores válidos con guiones bajos iniciales (`_contador`, `__init__`), decimales sin dígitos tras el punto (`42.`), múltiples puntos (`1..2`, `1.2.3.4`), números pegados a letras (`123abc`, `1.2x`) y cadenas con comillas escapadas.
+| Código | Significado |
+| :---: | :--- |
+| `0` | Programa aceptado léxica, sintáctica y semánticamente |
+| `1` | Errores léxicos, sintácticos o semánticos, o error de lectura/escritura |
+| `2` | Uso incorrecto de argumentos |
 
 ---
 
 ## 📄 Archivos de Salida Generados (`output/`)
 
-Tras cada ejecución (tanto en GUI como en CLI), se actualizan automáticamente:
+Cada ejecución (CLI o GUI) actualiza:
 
-1. **`output/tokens.txt`:** Cadena continua de tokens delimitados por espacios:
+1. `output/tokens.txt` — Secuencia de tokens (`<VOID> <MAIN> <(> <)> ...`).
+2. `output/tabla_simbolos.txt` — Tabla semántica de 6 columnas separadas por tabulador:
    ```text
-   <VOID> <MAIN> <(> <)> <{> <INT> <ID,0> <=> <NUM_INT> <;> <RETURN> <;> <}>
+   Nombre	Tipo	Ancho	Offset	Contexto	Categoría
+   matriz	array(3, array(4, int))	48	0	main	variable
+   vector	array(5, float)	40	48	main	variable
    ```
-2. **`output/tabla_simbolos.txt`:** Lista tabulada de identificadores únicos registrados:
-   ```text
-   Posición	Identificador
-   0		valorA
-   1		valorB
-   ```
-3. **`output/errores.txt`:** Reporte tabulado de fallos léxicos detectados:
-   ```text
-   Línea	Columna	Lexema	Resultado
-   5	9	@variableInvalida	ERROR_LEXICO
-   9	28	1.2.3	ERROR_LEXICO
-   ```
+3. `output/errores.txt` — Errores léxicos (`Línea	Columna	Lexema	Resultado`).
+4. `output/errores_sintacticos.txt` — Errores del parser (`Línea	Columna	Encontrado	Esperado	Mensaje`).
+5. `output/resultado_sintactico.txt` — `ACEPTADO`, `RECHAZADO` o `NO EJECUTADO`.
+6. `output/ast.txt` y `output/ast.json` — AST en texto y JSON.
+7. `output/errores_semanticos.txt` — Errores semánticos (`Línea	Tipo	Símbolo	Descripción`).
+8. `output/resultado_semantico.txt` — `PROGRAMA SEMÁNTICAMENTE VÁLIDO`, `PROGRAMA SEMÁNTICAMENTE INVÁLIDO` o `ANÁLISIS SEMÁNTICO NO EJECUTADO`.
+
+---
+
+## ⚠️ Limitaciones Conocidas
+
+- **Rutas relativas:** el binario debe ejecutarse desde la raíz del repositorio para cargar `ui/index.html` y escribir en `output/`.
+- **Artefactos generados:** `output/*.txt`, `output/*.json`, `*.o`, `*.d` y `lexlp` son generados y no deben versionarse.
+- **Pruebas léxicas históricas:** `tests/prueba_*.lp` contienen constructos fuera de la gramática de LP (como `for` o inicialización en declaración `int x = 10;`), pensados específicamente para validar la Fase 1 léxica.
+- **`for` no pertenece a LP:** el parser lo rechaza con un mensaje explícito.
+- **Sin generación de código intermedio/objeto:** el alcance actual cubre las tres fases del *front-end* (léxico, sintáctico/AST y semántico).

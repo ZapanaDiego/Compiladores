@@ -69,7 +69,10 @@ std::optional<TokenType> Lexer::check_keyword(const std::string& lexeme) {
         {"scanf", TokenType::KW_SCANF},
         {"println", TokenType::KW_PRINTLN},
         {"main", TokenType::KW_MAIN},
-        {"return", TokenType::KW_RETURN}
+        {"return", TokenType::KW_RETURN},
+        {"func", TokenType::KW_FUNC},
+        {"true", TokenType::BOOL_LIT},
+        {"false", TokenType::BOOL_LIT}
     };
 
 >>>>>>> main
@@ -95,7 +98,7 @@ static inline bool is_token_boundary(char ch) {
         case '%': case '=':
         case '<': case '>':
         case '!': case '&':
-        case '|': case '"':
+        case '|': case '"': case '\'':
             return true;
         default:
             return false;
@@ -116,6 +119,14 @@ LexerOutput Lexer::analyze(const std::string& input, SymbolTable& symTable) {
     int i = 0;
     int line = 1;
     int col = 1;
+
+    // Descarta el BOM UTF-8 si el archivo fue guardado con él.
+    if (len >= 3 &&
+        static_cast<unsigned char>(chars[0]) == 0xEF &&
+        static_cast<unsigned char>(chars[1]) == 0xBB &&
+        static_cast<unsigned char>(chars[2]) == 0xBF) {
+        i = 3;
+    }
 
     while (i < len) {
         char c = chars[i];
@@ -238,6 +249,12 @@ LexerOutput Lexer::analyze(const std::string& input, SymbolTable& symTable) {
                     str_val += '\\';
                     i++; col++;
                     if (i < len) {
+                        // Una cadena no puede continuar en la línea siguiente:
+                        // se deja el salto para que el bucle principal lo
+                        // procese y se reporte la cadena como no cerrada.
+                        if (chars[i] == '\n') {
+                            break;
+                        }
                         str_val += chars[i];
                         i++; col++;
                     }
@@ -326,13 +343,73 @@ LexerOutput Lexer::analyze(const std::string& input, SymbolTable& symTable) {
     return LexerOutput{tokens, errors};
 =======
                 str_val += current;
-                i++; col++;
+                i++;
+                // Cuenta un solo carácter visible por codepoint UTF-8, no por byte.
+                if ((static_cast<unsigned char>(current) & 0xC0) != 0x80) {
+                    col++;
+                }
             }
 
             if (closed) {
                 tokens.push_back(Token{TokenType::TEXTO, str_val, -1, start_line, start_col});
             } else {
                 errors.push_back(LexerError{start_line, start_col, str_val, "Cadena de texto no cerrada"});
+            }
+            continue;
+        }
+
+        // Manejo de literales de carácter ('a', '\n', etc.)
+        if (c == '\'') {
+            int start_col = col;
+            int start_line = line;
+            std::string char_val = "'";
+            i++;
+            col++;
+
+            int char_count = 0;
+            bool closed = false;
+            bool valid_escape = true;
+
+            while (i < len) {
+                char current = chars[i];
+                if (current == '\n') {
+                    break;
+                }
+                if (current == '\'') {
+                    char_val += '\'';
+                    i++;
+                    col++;
+                    closed = true;
+                    break;
+                }
+                if (current == '\\') {
+                    char_val += '\\';
+                    i++;
+                    col++;
+                    if (i < len && chars[i] != '\n') {
+                        char esc = chars[i];
+                        char_val += esc;
+                        i++;
+                        col++;
+                        char_count++;
+                    } else {
+                        valid_escape = false;
+                        break;
+                    }
+                    continue;
+                }
+                char_val += current;
+                i++;
+                if ((static_cast<unsigned char>(current) & 0xC0) != 0x80) {
+                    col++;
+                    char_count++;
+                }
+            }
+
+            if (closed && valid_escape && char_count == 1) {
+                tokens.push_back(Token{TokenType::CHAR_LIT, char_val, -1, start_line, start_col});
+            } else {
+                errors.push_back(LexerError{start_line, start_col, char_val, "Literal de caracter mal formado"});
             }
             continue;
         }

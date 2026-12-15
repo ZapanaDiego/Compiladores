@@ -1,1 +1,1 @@
-<VOID> <MAIN> <(> <)> <{> <INT> <=> <NUM_INT> <;> <FLOAT> <=> <NUM_DEC> <;> <INT> <ID,0> <=> <ID,1> <ID,2> <;> <INT> <ID,3> <=> <ID,4> <ID,5> <;> <FLOAT> <ID,6> <=> <;> <PRINTLN> <(> <RETURN> <;> <}> 
+<VOID> <MAIN> <(> <)> <{> <INT> <ID,0> <;> <FLOAT> <ID,1> <;> <ID,0> <=> <NUM_INT> <;> <ID,1> <=> <NUM_DEC> <;> <IF> <(> <ID,0> <COMP> <NUM_INT> <&&> <ID,0> <COMP> <NUM_INT> <)> <{> <PRINTLN> <(> <TEXTO> <)> <;> <}> <ELSE> <{> <PRINTLN> <(> <TEXTO> <)> <;> <}> <WHILE> <(> <ID,0> <COMP> <NUM_INT> <)> <{> <ID,0> <=> <ID,0> <-> <NUM_INT> <;> <}> <RETURN> <ID,0> <;> <}>
