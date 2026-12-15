@@ -205,6 +205,175 @@ void SemanticAnalyzer::reportError(const ASTNodePtr& node,
     reportError(line, col, errorType, symbol, message);
 }
 
+ASTNodePtr SemanticAnalyzer::findChild(const ASTNodePtr& node,
+                                       const std::string& role) {
+    if (!node) {
+        return nullptr;
+    }
+    for (const auto& child : node->children) {
+        if (child.role == role) {
+            return child.node;
+        }
+    }
+    return nullptr;
+}
+
+std::vector<ASTNodePtr> SemanticAnalyzer::findChildren(const ASTNodePtr& node,
+                                                       const std::string& role) {
+    std::vector<ASTNodePtr> result;
+    if (!node) {
+        return result;
+    }
+    for (const auto& child : node->children) {
+        if (child.role == role && child.node) {
+            result.push_back(child.node);
+        }
+    }
+    return result;
+}
+
+void SemanticAnalyzer::registerFunctionSignature(
+    const ASTNodePtr& fnNode,
+    std::vector<bool>& validFunctions,
+    std::size_t index) {
+    if (!fnNode) {
+        return;
+    }
+    const std::string& fnName = fnNode->value;
+    ASTNodePtr retTypeNode = findChild(fnNode, "returnType");
+    TypeInfo retInfo = resolveTypeFromAST(retTypeNode);
+
+    std::vector<std::string> paramTypes;
+    for (const auto& param : findChildren(fnNode, "param")) {
+        ASTNodePtr pTypeNode = findChild(param, "type");
+        TypeInfo pInfo = resolveTypeFromAST(pTypeNode, param);
+        paramTypes.push_back(pInfo.type);
+    }
+
+    if (const SymbolEntry* existing = symbolTable_.lookupInContext(fnName, "global")) {
+        reportError(fnNode, "Redeclaración", fnName,
+                    "La función '" + fnName +
+                        "' ya fue declarada en el ámbito global (línea " +
+                        std::to_string(existing->line) + ").");
+        validFunctions[index] = false;
+        return;
+    }
+
+    symbolTable_.addTS(fnName, retInfo.type, 0, 0, "global", "funcion",
+                       fnNode->token.line, paramTypes);
+    validFunctions[index] = true;
+}
+
+void SemanticAnalyzer::analyzeFunction(const ASTNodePtr& fnNode) {
+    if (!fnNode) {
+        return;
+    }
+    currentContext_ = fnNode->value;
+    currentOffset_ = 0;
+
+    ASTNodePtr retTypeNode = findChild(fnNode, "returnType");
+    currentReturnType_ = resolveTypeFromAST(retTypeNode).type;
+
+    // Registrar parámetros en el contexto de la función (offset inicia en 0).
+    for (const auto& param : findChildren(fnNode, "param")) {
+        const std::string& paramName = param->value;
+        ASTNodePtr pTypeNode = findChild(param, "type");
+        TypeInfo pInfo = resolveTypeFromAST(pTypeNode, param);
+
+        if (const SymbolEntry* existing =
+                symbolTable_.lookupInContext(paramName, currentContext_)) {
+            reportError(param, "Redeclaración", paramName,
+                        "El parámetro '" + paramName +
+                            "' ya fue declarado en el contexto '" +
+                            currentContext_ + "' (línea " +
+                            std::to_string(existing->line) + ").");
+            continue;
+        }
+
+        symbolTable_.addTS(paramName, pInfo.type, pInfo.width, currentOffset_,
+                           currentContext_, "parametro", param->token.line);
+        currentOffset_ += pInfo.width;
+    }
+
+    analyzeBlock(findChild(fnNode, "body"));
+}
+
+void SemanticAnalyzer::analyzeMain(const ASTNodePtr& mainNode) {
+    if (!mainNode) {
+        return;
+    }
+    currentContext_ = "main";
+    currentReturnType_ = "void";
+    currentOffset_ = 0;
+
+    analyzeBlock(findChild(mainNode, "body"));
+}
+
+void SemanticAnalyzer::analyzeBlock(const ASTNodePtr& blockNode) {
+    if (!blockNode) {
+        return;
+    }
+
+    for (const auto& decl : findChildren(blockNode, "declaration")) {
+        analyzeVarDecl(decl);
+    }
+
+    for (const auto& cmd : findChildren(blockNode, "command")) {
+        analyzeCommand(cmd);
+    }
+}
+
+void SemanticAnalyzer::analyzeVarDecl(const ASTNodePtr& varDeclNode) {
+    if (!varDeclNode) {
+        return;
+    }
+    ASTNodePtr typeNode = findChild(varDeclNode, "type");
+    for (const auto& decl : findChildren(varDeclNode, "declarator")) {
+        const std::string& varName = decl->value;
+        TypeInfo varInfo = resolveTypeFromAST(typeNode, decl);
+
+        // Validar dimensiones positivas si es arreglo.
+        std::vector<int> dims;
+        collectDimensions(typeNode, dims);
+        collectDimensions(decl, dims);
+        for (int d : dims) {
+            if (d <= 0) {
+                reportError(decl, "Dimensión inválida", varName,
+                            "El tamaño de dimensión del arreglo '" + varName +
+                                "' debe ser un entero positivo (se encontró " +
+                                std::to_string(d) + ").");
+            }
+        }
+
+        if (const SymbolEntry* existing =
+                symbolTable_.lookupInContext(varName, currentContext_)) {
+            reportError(decl, "Redeclaración", varName,
+                        "La variable '" + varName +
+                            "' ya fue declarada en el contexto '" +
+                            currentContext_ + "' (línea " +
+                            std::to_string(existing->line) + ").");
+            continue;
+        }
+
+        symbolTable_.addTS(varName, varInfo.type, varInfo.width, currentOffset_,
+                           currentContext_, "variable", decl->token.line);
+        currentOffset_ += varInfo.width;
+    }
+}
+
+void SemanticAnalyzer::analyzeCommand(const ASTNodePtr& cmdNode) {
+    if (!cmdNode) {
+        return;
+    }
+    // En Iteración 4 recorremos bloques anidados para capturar sus declaraciones.
+    if (cmdNode->kind == ASTKind::If) {
+        analyzeBlock(findChild(cmdNode, "then"));
+        analyzeBlock(findChild(cmdNode, "else"));
+    } else if (cmdNode->kind == ASTKind::While) {
+        analyzeBlock(findChild(cmdNode, "body"));
+    }
+}
+
 SemanticResult SemanticAnalyzer::analyze(const ASTNodePtr& ast) {
     symbolTable_.clear();
     errors_.clear();
@@ -218,6 +387,24 @@ SemanticResult SemanticAnalyzer::analyze(const ASTNodePtr& ast) {
         result.valid = false;
         return result;
     }
+
+    auto functions = findChildren(ast, "function");
+    std::vector<bool> validFunctions(functions.size(), false);
+
+    // Primera pasada: registrar todas las firmas de funciones en "global" (S2).
+    for (std::size_t i = 0; i < functions.size(); ++i) {
+        registerFunctionSignature(functions[i], validFunctions, i);
+    }
+
+    // Segunda pasada: analizar parámetros y bloques de cada función válida.
+    for (std::size_t i = 0; i < functions.size(); ++i) {
+        if (validFunctions[i]) {
+            analyzeFunction(functions[i]);
+        }
+    }
+
+    // Analizar bloque principal (context = "main", offset = 0).
+    analyzeMain(findChild(ast, "main"));
 
     result.executed = true;
     result.valid = errors_.empty();

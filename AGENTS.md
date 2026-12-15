@@ -1,6 +1,6 @@
 # AGENTS.md — LexLP Studio
 
-**Última actualización:** 2026-12-14 20:44:45 -0500
+**Última actualización:** 2026-12-14 20:46:46 -0500
 **Modelo:** Gemini 4 Neon
 **Estado:** Activo
 
@@ -329,6 +329,7 @@ arreglos por compatibilidad; el AST usa asociatividad por la izquierda.
 | 2026-12-14 | 20:41:19 | -0500 | Gemini 4 Neon | Iteración 1 (Analizador Semántico - ajustes previos): agregados literales `true`/`false` (`BOOL_LIT`) y de carácter `'a'` (`CHAR_LIT`) en lexer/parser, soporte de `return;` vacío para funciones `void`, dimensiones postfijas en `parseListaId()` (`int a[5], b[10];`), y traslado de `return_sin_expresion.lp` a `tests/e2/validos/return_vacio.lp`. Verificado con `make clean && make` (0 warnings), `make test`, `make test-ast` y pruebas CLI. | `src/Token.h`, `src/Lexer.cpp`, `src/Parser.cpp`, `tests/e2/validos/return_vacio.lp`, `AGENTS.md` |
 | 2026-12-14 | 20:43:10 | -0500 | Gemini 4 Neon | Iteración 2 (Tabla de Símbolos Semántica): agregados `SymbolEntry` (6 campos: Nombre, Tipo, Ancho, Offset, Contexto, Categoría + `line`/`paramTypes`) y `SemanticSymbolTable` (`addTS`, `existsInContext`, `lookup`, `lookupInContext`, `lookupFunction`, `exportSemanticToFile`, `to_semantic_json`) en `src/SymbolTable.*`, preservando intacta `SymbolTable` léxica. Verificado con `make clean && make` (0 warnings), `make test`, `make test-ast` y prueba unitaria de `SemanticSymbolTable`. | `src/SymbolTable.h`, `src/SymbolTable.cpp`, `AGENTS.md` |
 | 2026-12-14 | 20:44:45 | -0500 | Gemini 4 Neon | Iteración 3 (Base de `SemanticAnalyzer`): creados `src/SemanticAnalyzer.h` y `src/SemanticAnalyzer.cpp` con `TypeInfo`, `SemanticError`, `SemanticResult`, cálculo de anchos fijos (char=1, boolean=1, int=4, float=8, void=0), arreglos 1D/multidimensionales (`array(N, T)` y `N * width`, prefijos y postfijos) y reglas de compatibilidad (`isAssignable`, `isComparable`, `promoteNumeric`, `arrayElementType`). Verificado con `make` (0 warnings), `make test` y prueba unitaria. | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
+| 2026-12-14 | 20:46:46 | -0500 | Gemini 4 Neon | Iteración 4 (Declaraciones, ámbitos, offsets y regla S2): implementado recorrido de `Program`, `Function` (`context = id`, `offset = 0`), `Param`, `Main` (`context = "main"`, `offset = 0`), `Block` (incluyendo bloques en `if`/`while`) y `VarDecl`/`Declarator` con `addTS` + `offset += width`, validación de dimensiones positivas y detección de redeclaraciones (S2) en funciones, parámetros y variables. Verificado con `make` (0 warnings), `make test` y prueba unitaria. | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
 
 **Plantilla para nuevas entradas:**
 

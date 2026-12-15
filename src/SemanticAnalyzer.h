@@ -75,6 +75,20 @@ private:
                      const std::string& symbol, const std::string& message);
     void reportError(const ASTNodePtr& node, const std::string& errorType,
                      const std::string& symbol, const std::string& message);
+
+    // Recorrido de programa y declaraciones (Iteración 4: contextos, offsets, S2).
+    void registerFunctionSignature(const ASTNodePtr& fnNode,
+                                   std::vector<bool>& validFunctions,
+                                   std::size_t index);
+    void analyzeFunction(const ASTNodePtr& fnNode);
+    void analyzeMain(const ASTNodePtr& mainNode);
+    void analyzeBlock(const ASTNodePtr& blockNode);
+    void analyzeVarDecl(const ASTNodePtr& varDeclNode);
+    void analyzeCommand(const ASTNodePtr& cmdNode);
+
+    static ASTNodePtr findChild(const ASTNodePtr& node, const std::string& role);
+    static std::vector<ASTNodePtr> findChildren(const ASTNodePtr& node,
+                                                const std::string& role);
 };
 
 #endif // SEMANTIC_ANALYZER_H
