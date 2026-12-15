@@ -1,6 +1,6 @@
 # AGENTS.md — LexLP Studio
 
-**Última actualización:** 2026-12-14 21:02:03 -0500
+**Última actualización:** 2026-12-15 09:22:36 -0500
 **Modelo:** Gemini 4 Neon
 **Estado:** Activo
 
@@ -353,3 +353,4 @@ Si solo se leyó el archivo y no hubo cambios:
 
 
 | 2026-12-15 | 07:34:30 | -0500 | OpenAI/GPT-6 | Lectura y revisión de bran. Resolución de conflictos en Lexer, Token, main y ui/index.html. CLI sin GTK, tamaños y offsets comprobados en SemanticAnalyzer y SymbolTable. Cuatro casos nuevos, verificador, README, informe y guía en doc. | 56 programas verificados en Windows. |
+| 2026-12-15 | 09:22:36 | -0500 | Gemini 4 Neon | Auditoría de todas las ramas (`origin/bran`, `origin/carlos`, `origin/diego`, `brand`). Merge limpio de `origin/bran` en `main` (`--no-ff`); descartadas `origin/carlos` (regresión a Fase 1), `origin/diego` (ya en `main`) y `brand` (obsoleta). Verificado en Linux con `make clean && make` (0 warnings), `make test`, `make test-ast`, `make test-semantic`, `python3 tests/verificar.py ./lexlp` (56 programas) y `node --check ui/app.js`, y push a `origin/main`. | `AGENTS.md`, merge `origin/bran` -> `main` |
