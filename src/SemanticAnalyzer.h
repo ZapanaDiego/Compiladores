@@ -90,6 +90,8 @@ private:
     std::string analyzeExpression(const ASTNodePtr& exprNode);
     std::string analyzeIdentifier(const ASTNodePtr& idNode);
     std::string analyzeIndex(const ASTNodePtr& indexNode);
+    std::string analyzeUnary(const ASTNodePtr& unaryNode);
+    std::string analyzeBinary(const ASTNodePtr& binaryNode);
 
     static ASTNodePtr findChild(const ASTNodePtr& node, const std::string& role);
     static std::vector<ASTNodePtr> findChildren(const ASTNodePtr& node,

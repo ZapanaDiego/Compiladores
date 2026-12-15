@@ -437,6 +437,109 @@ std::string SemanticAnalyzer::analyzeIndex(const ASTNodePtr& indexNode) {
     return arrayElementType(baseType);
 }
 
+std::string SemanticAnalyzer::analyzeUnary(const ASTNodePtr& unaryNode) {
+    if (!unaryNode) {
+        return "error";
+    }
+    const std::string& op = unaryNode->value;
+    ASTNodePtr operand = findChild(unaryNode, "operand");
+    std::string opType = analyzeExpression(operand);
+
+    if (op == "!") {
+        // Regla S5: negación lógica requiere operando boolean y retorna boolean.
+        if (!isErrorType(opType) && opType != "boolean") {
+            reportError(unaryNode, "Operación lógica inválida", op,
+                        "El operador lógico '!' requiere un operando de tipo 'boolean', se encontró '" +
+                            opType + "'.");
+        }
+        return "boolean";
+    }
+
+    if (op == "+" || op == "-") {
+        // Regla S4: signo unario requiere operando numérico (int o float).
+        if (isErrorType(opType)) {
+            return "error";
+        }
+        if (!isNumericType(opType)) {
+            reportError(unaryNode, "Operación aritmética inválida", op,
+                        "El operador unario '" + op +
+                            "' requiere un operando numérico ('int' o 'float'), se encontró '" +
+                            opType + "'.");
+            return "error";
+        }
+        return opType;
+    }
+
+    return "error";
+}
+
+std::string SemanticAnalyzer::analyzeBinary(const ASTNodePtr& binaryNode) {
+    if (!binaryNode) {
+        return "error";
+    }
+    const std::string& op = binaryNode->value;
+    ASTNodePtr left = findChild(binaryNode, "left");
+    ASTNodePtr right = findChild(binaryNode, "right");
+    std::string leftType = analyzeExpression(left);
+    std::string rightType = analyzeExpression(right);
+
+    // Regla S5: operadores lógicos (&&, ||) requieren boolean y retornan boolean.
+    if (op == "&&" || op == "||") {
+        bool leftOk = isErrorType(leftType) || leftType == "boolean";
+        bool rightOk = isErrorType(rightType) || rightType == "boolean";
+        if (!leftOk || !rightOk) {
+            reportError(binaryNode, "Operación lógica inválida", op,
+                        "El operador lógico '" + op +
+                            "' requiere operandos de tipo 'boolean', se encontró '" +
+                            leftType + "' y '" + rightType + "'.");
+        }
+        return "boolean";
+    }
+
+    // Regla S6: operadores relacionales (<, <=, >, >=, ==, !=) retornan boolean.
+    if (op == "<" || op == "<=" || op == ">" || op == ">=" ||
+        op == "==" || op == "!=") {
+        if (!isComparable(leftType, rightType, op)) {
+            reportError(binaryNode, "Comparación inválida", op,
+                        "El operador relacional '" + op +
+                            "' no es compatible con los tipos '" + leftType +
+                            "' y '" + rightType + "'.");
+        }
+        return "boolean";
+    }
+
+    // Regla S4: módulo (%) requiere operandos enteros (int).
+    if (op == "%") {
+        if (isErrorType(leftType) || isErrorType(rightType)) {
+            return "error";
+        }
+        if (leftType != "int" || rightType != "int") {
+            reportError(binaryNode, "Operación aritmética inválida", op,
+                        "El operador módulo '%' requiere operandos de tipo 'int', se encontró '" +
+                            leftType + "' y '" + rightType + "'.");
+            return "error";
+        }
+        return "int";
+    }
+
+    // Regla S4: operadores aritméticos (+, -, *, /) requieren numéricos (int/float).
+    if (op == "+" || op == "-" || op == "*" || op == "/") {
+        if (isErrorType(leftType) || isErrorType(rightType)) {
+            return "error";
+        }
+        if (!isNumericType(leftType) || !isNumericType(rightType)) {
+            reportError(binaryNode, "Operación aritmética inválida", op,
+                        "El operador aritmético '" + op +
+                            "' requiere operandos numéricos ('int' o 'float'), se encontró '" +
+                            leftType + "' y '" + rightType + "'.");
+            return "error";
+        }
+        return promoteNumeric(leftType, rightType);
+    }
+
+    return "error";
+}
+
 std::string SemanticAnalyzer::analyzeExpression(const ASTNodePtr& exprNode) {
     if (!exprNode) {
         return "error";
@@ -457,31 +560,11 @@ std::string SemanticAnalyzer::analyzeExpression(const ASTNodePtr& exprNode) {
         case ASTKind::Index:
             return analyzeIndex(exprNode);
 
-        case ASTKind::Unary: {
-            ASTNodePtr operand = findChild(exprNode, "operand");
-            std::string opType = analyzeExpression(operand);
-            if (exprNode->value == "!") {
-                return "boolean";
-            }
-            return opType;
-        }
+        case ASTKind::Unary:
+            return analyzeUnary(exprNode);
 
-        case ASTKind::Binary: {
-            ASTNodePtr left = findChild(exprNode, "left");
-            ASTNodePtr right = findChild(exprNode, "right");
-            std::string leftType = analyzeExpression(left);
-            std::string rightType = analyzeExpression(right);
-            const std::string& op = exprNode->value;
-            if (op == "&&" || op == "||" || op == "<" || op == "<=" ||
-                op == ">" || op == ">=" || op == "==" || op == "!=") {
-                return "boolean";
-            }
-            if (isNumericType(leftType) && isNumericType(rightType)) {
-                return promoteNumeric(leftType, rightType);
-            }
-            return isErrorType(leftType) || isErrorType(rightType) ? "error"
-                                                                   : leftType;
-        }
+        case ASTKind::Binary:
+            return analyzeBinary(exprNode);
 
         case ASTKind::Call: {
             for (const auto& arg : findChildren(exprNode, "argument")) {
