@@ -1,7 +1,7 @@
 # AGENTS.md — LexLP Studio
 
-**Última actualización:** 2026-11-21 20:29:14 -05
-**Modelo:** DeepSeek V4.1 Flash 1017 (`opencode-go` / `deepseek-v4.1-flash`)
+**Última actualización:** 2026-12-14 20:41:19 -0500
+**Modelo:** Gemini 4 Neon
 **Estado:** Activo
 
 > **Regla principal:** este archivo debe actualizarse **cada vez que se lea** y **cada vez que se modifique cualquier archivo del proyecto**. Toda actualización debe quedar registrada con fecha, hora, zona horaria, modelo y detalle de lo realizado.
@@ -325,6 +325,8 @@ arreglos por compatibilidad; el AST usa asociatividad por la izquierda.
 | 2026-11-13 | 09:05:46 | -05 | DeepSeek V4.1 Flash 1017 (`opencode-go` / `deepseek-v4.1-flash`) | Lectura/verificación sin cambios. Se revisaron `src/Token.h`, `src/Lexer.*`, `src/SymbolTable.*`, `src/Parser.*`, `src/main.cpp`, `Makefile`, `ui/*`, `README.md` y los casos de `tests/` para elaborar un informe detallado de variables y funciones esenciales. No se compiló ni se reejecutaron pruebas en esta sesión; los resultados citados son los registrados en este archivo. | — |
 | 2026-11-21 | 20:13:31 | -05 | DeepSeek V4.1 Flash 1017 (`opencode-go` / `deepseek-v4.1-flash`) | Implementación del Entregable 2: AST con nodos/roles y serialización; comandos `scanf`, `println`, `if/else`, `while`, `return expr;`, `func` como comando; recuperación de errores y mensajes específicos; salida `ast.txt`/`ast.json`; pestaña AST en la GUI; pruebas E2 y `make test-ast`; README e informe técnico. Verificado con `make clean && make`, `make test` y `make test-ast`. | `src/AST.h`, `src/AST.cpp`, `src/Parser.h`, `src/Parser.cpp`, `src/Token.h`, `src/main.cpp`, `ui/index.html`, `ui/app.js`, `ui/style.css`, `Makefile`, `.gitignore`, `tests/e2/*`, `README.md`, `informe_entregable2.md`, `actualizacion.md`, `AGENTS.md` |
 | 2026-11-21 | 20:29:14 | -05 | DeepSeek V4.1 Flash 1017 (`opencode-go` / `deepseek-v4.1-flash`) | Actualización del `README.md`: estructura real de `output/` y `tests/e2/`, diagrama de arquitectura con AST, comandos `make test`/`make test-ast`, ejemplos CLI de E2, pestaña AST, cobertura de la gramática, extensiones de compatibilidad, asociatividad del AST y limitaciones conocidas. | `README.md`, `AGENTS.md` |
+| 2026-12-14 | 20:25:36 | -05 | Gemini 4 Neon | Lectura/verificación sin cambios. Auditoría completa del estado actual (léxico, sintáctico, AST, tabla de símbolos, UI y pruebas) frente a los requisitos del analizador semántico del examen final. | `AGENTS.md` |
+| 2026-12-14 | 20:41:19 | -0500 | Gemini 4 Neon | Iteración 1 (Analizador Semántico - ajustes previos): agregados literales `true`/`false` (`BOOL_LIT`) y de carácter `'a'` (`CHAR_LIT`) en lexer/parser, soporte de `return;` vacío para funciones `void`, dimensiones postfijas en `parseListaId()` (`int a[5], b[10];`), y traslado de `return_sin_expresion.lp` a `tests/e2/validos/return_vacio.lp`. Verificado con `make clean && make` (0 warnings), `make test`, `make test-ast` y pruebas CLI. | `src/Token.h`, `src/Lexer.cpp`, `src/Parser.cpp`, `tests/e2/validos/return_vacio.lp`, `AGENTS.md` |
 
 **Plantilla para nuevas entradas:**
 

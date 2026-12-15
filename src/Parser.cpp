@@ -586,7 +586,7 @@ std::vector<ASTNodePtr> Parser::parseListaVariables() {
     return variables;
 }
 
-// LISTA_ID -> , id LISTA_ID | ε
+// LISTA_ID -> , id DIMENSION LISTA_ID | ε
 void Parser::parseListaId(const ASTNodePtr& varDecl) {
     while (match(TokenType::COMMA)) {
         if (!check(TokenType::ID)) {
@@ -594,8 +594,11 @@ void Parser::parseListaId(const ASTNodePtr& varDecl) {
             return;
         }
         Token token = advance();
-        addChild(varDecl, "declarator",
-                 makeNode(ASTKind::Declarator, token, token.lexeme));
+        auto declarator =
+            makeNode(ASTKind::Declarator, token, token.lexeme);
+        // Compatibilidad con dimensiones postfijas en listas: int a[5], b[10];
+        parseDimension(declarator);
+        addChild(varDecl, "declarator", declarator);
     }
 }
 
@@ -860,6 +863,16 @@ ASTNodePtr Parser::parseTerminoEscritura() {
                                                           : "num_dec");
     }
 
+    if (check(TokenType::BOOL_LIT)) {
+        Token token = advance();
+        return makeNode(ASTKind::Literal, token, token.lexeme, "boolean");
+    }
+
+    if (check(TokenType::CHAR_LIT)) {
+        Token token = advance();
+        return makeNode(ASTKind::Literal, token, token.lexeme, "char");
+    }
+
     if (check(TokenType::TEXTO)) {
         Token token = advance();
         return makeNode(ASTKind::Literal, token, token.lexeme, "texto");
@@ -913,15 +926,16 @@ ASTNodePtr Parser::parseMientras() {
     return loop;
 }
 
-// RETORNO -> return EXPRESION ;
+// RETORNO -> return [ EXPRESION ] ;
 ASTNodePtr Parser::parseRetorno() {
     Token start = peek();
     expect(TokenType::KW_RETURN, "return");
-    ASTNodePtr value = parseExpresion();
-    expect(TokenType::SEMICOLON, "';'");
-
     auto ret = makeNode(ASTKind::Return, start);
-    addChild(ret, "value", value);
+    if (!check(TokenType::SEMICOLON)) {
+        ASTNodePtr value = parseExpresion();
+        addChild(ret, "value", value);
+    }
+    expect(TokenType::SEMICOLON, "';'");
     return ret;
 }
 
@@ -1056,7 +1070,8 @@ ASTNodePtr Parser::parseFactor() {
     }
 
     if (check(TokenType::ID) || check(TokenType::NUM_INT) ||
-        check(TokenType::NUM_DEC)) {
+        check(TokenType::NUM_DEC) || check(TokenType::BOOL_LIT) ||
+        check(TokenType::CHAR_LIT)) {
         return parseTermino();
     }
 
@@ -1078,6 +1093,16 @@ ASTNodePtr Parser::parseTermino() {
         return makeNode(ASTKind::Literal, token, token.lexeme,
                         token.type == TokenType::NUM_INT ? "num_int"
                                                           : "num_dec");
+    }
+
+    if (check(TokenType::BOOL_LIT)) {
+        Token token = advance();
+        return makeNode(ASTKind::Literal, token, token.lexeme, "boolean");
+    }
+
+    if (check(TokenType::CHAR_LIT)) {
+        Token token = advance();
+        return makeNode(ASTKind::Literal, token, token.lexeme, "char");
     }
 
     report(peek(), "identificador o constante");
