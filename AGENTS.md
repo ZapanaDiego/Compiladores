@@ -1,7 +1,7 @@
 # AGENTS.md — LexLP Studio
 
-**Última actualización:** 2026-12-14 21:02:03 -0500
-**Modelo:** Gemini 4 Neon
+**Última actualización:** 2026-12-14 23:45:57 -0500
+**Modelo:** Copilot SDK en VS Code (modelo no expuesto)
 **Estado:** Activo
 
 > **Regla principal:** este archivo debe actualizarse **cada vez que se lea** y **cada vez que se modifique cualquier archivo del proyecto**. Toda actualización debe quedar registrada con fecha, hora, zona horaria, modelo y detalle de lo realizado.
@@ -338,6 +338,8 @@ arreglos por compatibilidad; el AST usa asociatividad por la izquierda.
 | 2026-12-14 | 20:59:31 | -0500 | Gemini 4 Neon | Iteración 10 (Suite de pruebas semánticas + Makefile): creados 6 casos válidos en `tests/semantico/validos/` (declaración/asignación, arreglos 1D/2D y offsets, funciones/llamadas, conversión `int->float`, expresiones/control e integral) y 14 casos inválidos en `tests/semantico/invalidos/` (4 ejemplos del documento + S3-S10 + múltiples errores); añadido target `test-semantic` en `Makefile` validando estado global, errores y cabecera de 6 columnas de TS. Verificado con `make test`, `make test-ast` y `make test-semantic` (exit 0). | `tests/semantico/validos/*.lp`, `tests/semantico/invalidos/*.lp`, `Makefile`, `AGENTS.md` |
 | 2026-12-14 | 21:01:17 | -0500 | Gemini 4 Neon | Iteración 11 (`README.md`): actualizado `README.md` con arquitectura integral de las 3 fases (léxico, sintáctico/AST y semántico + diagrama Mermaid), tabla de símbolos de 6 campos, reglas 3.1-3.6 (tamaños fijos, arreglos, contextos y offsets) y S1-S10, literales `BOOL_LIT`/`CHAR_LIT`, instalación, compilación, pruebas (`make test`, `make test-ast`, `make test-semantic`), uso GUI/CLI y reportes de `output/`. | `README.md`, `AGENTS.md` |
 | 2026-12-14 | 21:02:03 | -0500 | Gemini 4 Neon | Iteración 12 (`informe_final.md`): redactado el informe técnico final integral cubriendo las 3 fases (léxico, sintáctico/AST y semántico: atributos `type`, `width`, `context`, `offset`, `lexval`, estructura de TS de 6 campos, reglas 3.1-3.6 y S1-S10, GUI y suites de prueba) con evidencias reales ejecutadas vía `./lexlp` sobre `tests/semantico/`. | `informe_final.md`, `AGENTS.md` |
+| 2026-12-14 | 23:41:45 | -0500 | Copilot SDK en VS Code (modelo no expuesto) | Lectura/verificación inicial solicitada. Se revisaron `AGENTS.md`, `informe_entregable2.md` y el estado de Git; el alcance exacto de “actualizar datos” aún está por confirmar. | `AGENTS.md`, `informe_entregable2.md` |
+| 2026-12-14 | 23:45:57 | -0500 | Copilot SDK en VS Code (modelo no expuesto) | Actualización conservadora del frontend: identidad LexLP Studio, botón Limpiar, estado de análisis, muestras oficiales alineadas con `tests/`, tipos nuevos de tokens, renderizado seguro sin `innerHTML` para datos de usuario y corrección del selector de color; validado `node --check ui/app.js`. La compilación C++ no pudo ejecutarse porque `make` no está disponible en esta sesión. | `ui/index.html`, `ui/app.js`, `ui/style.css`, `AGENTS.md` |
 
 **Plantilla para nuevas entradas:**
 

@@ -37,6 +37,19 @@ body {
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand h1 { font-size: 1.2rem; font-weight: 700; }
 .brand h1 span { color: var(--accent); }
+.analysis-status {
+  margin-left: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(166, 227, 161, 0.12);
+  color: var(--success);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.analysis-status.status-error {
+  background: rgba(243, 139, 168, 0.14);
+  color: var(--error);
+}
 
 .actions { display: flex; gap: 12px; }
 
@@ -55,7 +68,7 @@ body {
 
 .select-picker {
   background: var(--subpanel-bg);
-  color: var(--bg-dark);
+  color: var(--text-main);
   border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 8px 12px;
@@ -74,7 +87,7 @@ body {
 }
 .select-picker option {
   background: var(--panel-bg);
-  color: var(--);
+  color: var(--text-main);
 }
 
 .workspace {

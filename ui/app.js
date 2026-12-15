@@ -4,7 +4,20 @@ window.analyzeCode = function(code) {
     window.showResults = function(jsonStr) {
       resolve(jsonStr);
     };
-    window.webkit.messageHandlers.ipc.postMessage(code);
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ipc) {
+      window.webkit.messageHandlers.ipc.postMessage(code);
+    } else {
+      resolve(JSON.stringify({
+        tokens: [],
+        symbols: [],
+        errors: [{
+          line: 1,
+          col: 1,
+          lexeme: "",
+          message: "El puente WebKit no está disponible."
+        }]
+      }));
+    }
   });
 };
 
@@ -24,6 +37,7 @@ const editor = document.getElementById('codeEditor');
 const lineColCounter = document.getElementById('lineColCounter');
 
 editor.addEventListener('keyup', updateCursorPos);
+editor.addEventListener('input', updateCursorPos);
 editor.addEventListener('click', updateCursorPos);
 
 function updateCursorPos() {
@@ -36,8 +50,7 @@ function updateCursorPos() {
 
 // Colección de pruebas disponibles correspondientes a tests/
 const testSamples = {
-  basic: `
-// ==========================================
+  basic: `// ==========================================
 // Prueba Básica: Expresiones Aritméticas y Variables
 // ==========================================
 void main() {
@@ -47,8 +60,7 @@ void main() {
     println("Calculo finalizado exitosamente");
     return;
 }`,
-  complete: `
-// ==========================================
+  complete: `// ==========================================
 // Prueba Completa: Cobertura Integral de Reglas Léxicas
 // ==========================================
 void main() {
@@ -76,8 +88,7 @@ void main() {
         return;
     }
 }`,
-  errors: `
-// ==========================================
+  errors: `// ==========================================
 // Prueba de Errores Léxicos
 // ==========================================
 void main() {
@@ -89,8 +100,7 @@ void main() {
     println("Cadena sin cerrar correctamente);
     return;
 }`,
-  edge_cases: `
-// ==========================================
+  edge_cases: `// ==========================================
 // Prueba de Casos Límite (Edge Cases)
 // ==========================================
 void main() {
@@ -120,15 +130,6 @@ void main() {
 
     // 6. Comentario de cierre
     return;
-}`,
-  standard: `void main() {
-    int edad = 20;
-    float promedio = 15.5;
-    if (edad >= 18) {
-        println("Mayor de edad");
-    }
-    int @errorLexico = 99;
-    return;
 }`
 };
 
@@ -138,25 +139,42 @@ function loadSelectedSample() {
   const selectedKey = select.value;
   if (testSamples[selectedKey]) {
     editor.value = testSamples[selectedKey];
+    resetResults();
     updateCursorPos();
+    editor.focus();
   }
 }
+
+document.getElementById('clearButton').addEventListener('click', () => {
+  editor.value = '';
+  document.getElementById('sampleSelect').value = '';
+  resetResults();
+  updateCursorPos();
+  setAnalysisStatus('Listo');
+  editor.focus();
+});
 
 // Ejecución del análisis y renderizado modular
 async function executeAnalysis() {
   const code = editor.value;
-  if (!code.trim()) return;
+  if (!code.trim()) {
+    setAnalysisStatus('Ingrese código');
+    editor.focus();
+    return;
+  }
 
+  setAnalysisStatus('Analizando...');
   try {
-    // Invocación a Rust vía Webview
     const rawResponse = await window.analyzeCode(code);
     const data = JSON.parse(rawResponse);
 
     renderTokens(data.tokens || []);
     renderSymbolTable(data.symbols || []);
     renderErrors(data.errors || []);
+    setAnalysisStatus((data.errors || []).length === 0 ? 'Análisis completado' : 'Errores detectados');
   } catch (err) {
-    console.error("Error al procesar la comunicación con c++:", err);
+    setAnalysisStatus('Error de comunicación');
+    console.error('Error al procesar la comunicación con C++:', err);
   }
 }
 
@@ -167,7 +185,10 @@ function renderTokens(tokens) {
   container.innerHTML = '';
 
   if (tokens.length === 0) {
-    container.innerHTML = '<div class="empty-state">No se reconocieron tokens.</div>';
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No se reconocieron tokens.';
+    container.appendChild(empty);
     return;
   }
 
@@ -175,7 +196,7 @@ function renderTokens(tokens) {
     const tag = document.createElement('div');
     const isID = t.type === 'ID';
     const isNum = t.type === 'NUM_INT' || t.type === 'NUM_DEC';
-    const isKw = ['INT','FLOAT','CHAR','BOOLEAN','VOID','IF','ELSE','FOR','WHILE','SCANF','PRINTLN','MAIN','RETURN'].includes(t.type);
+    const isKw = ['INT','FLOAT','CHAR','BOOLEAN','VOID','BOOL_LIT','CHAR_LIT','IF','ELSE','FOR','WHILE','SCANF','PRINTLN','MAIN','RETURN','FUNC'].includes(t.type);
     const isOp = ['=', '+', '-', '*', '/', '%', '&&', '||', '!', 'COMP'].includes(t.type);
     const isSym = ['(', ')', '[', ']', '{', '}', ',', ';'].includes(t.type);
     const isStr = t.type === 'TEXTO';
@@ -212,12 +233,17 @@ function renderSymbolTable(symbols) {
   }
 
   symbols.forEach(s => {
-    tbody.innerHTML += `
-      <tr>
-        <td><b>${s.pos}</b></td>
-        <td><code>${s.id}</code></td>
-      </tr>
-    `;
+    const row = document.createElement('tr');
+    const position = document.createElement('td');
+    const identifier = document.createElement('td');
+    const strong = document.createElement('strong');
+    const code = document.createElement('code');
+    strong.textContent = s.pos;
+    code.textContent = s.id;
+    position.appendChild(strong);
+    identifier.appendChild(code);
+    row.append(position, identifier);
+    tbody.appendChild(row);
   });
 }
 
@@ -228,18 +254,53 @@ function renderErrors(errors) {
   tbody.innerHTML = '';
 
   if (errors.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">✓ Sin errores léxicos.</td></tr>';
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 4;
+    cell.className = 'empty-cell';
+    cell.textContent = '✓ Sin errores léxicos.';
+    row.appendChild(cell);
+    tbody.appendChild(row);
     return;
   }
 
   errors.forEach(e => {
-    tbody.innerHTML += `
-      <tr>
-        <td>${e.line}</td>
-        <td>${e.col}</td>
-        <td><code>${e.lexeme}</code></td>
-        <td><b>ERROR_LEXICO</b></td>
-      </tr>
-    `;
+    const row = document.createElement('tr');
+    const line = document.createElement('td');
+    const col = document.createElement('td');
+    const lexemeCell = document.createElement('td');
+    const result = document.createElement('td');
+    const lexeme = document.createElement('code');
+    const resultText = document.createElement('strong');
+    line.textContent = e.line;
+    col.textContent = e.col;
+    lexeme.textContent = e.lexeme || '—';
+    lexeme.title = e.message || '';
+    resultText.textContent = 'ERROR_LEXICO';
+    lexemeCell.appendChild(lexeme);
+    result.appendChild(resultText);
+    row.append(line, col, lexemeCell, result);
+    tbody.appendChild(row);
   });
+}
+
+function setAnalysisStatus(text) {
+  const status = document.getElementById('analysisStatus');
+  status.textContent = text;
+  status.className = `analysis-status ${text === 'Errores detectados' ? 'status-error' : ''}`;
+}
+
+function resetResults() {
+  document.getElementById('tokenCount').textContent = '0';
+  document.getElementById('symbolCount').textContent = '0';
+  document.getElementById('errorCount').textContent = '0';
+  document.getElementById('tokensContainer').replaceChildren();
+  const emptyTokens = document.createElement('div');
+  emptyTokens.className = 'empty-state';
+  emptyTokens.textContent = 'Ejecuta el análisis para generar los tokens.';
+  document.getElementById('tokensContainer').appendChild(emptyTokens);
+  document.getElementById('symbolTableBody').innerHTML =
+    '<tr><td colspan="2" class="empty-cell">No hay identificadores registrados.</td></tr>';
+  document.getElementById('errorsTableBody').innerHTML =
+    '<tr><td colspan="4" class="empty-cell">Sin errores léxicos detectados.</td></tr>';
 }
