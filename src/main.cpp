@@ -3,8 +3,10 @@
 #include "SemanticAnalyzer.h"
 #include "SymbolTable.h"
 
+#ifndef LEXLP_CLI_ONLY
 #include <gtk/gtk.h>
 #include <webkit2/webkit2.h>
+#endif
 
 #include <filesystem>
 #include <fstream>
@@ -25,7 +27,7 @@ static bool read_file(const std::string& path, std::string& content) {
     return true;
 }
 
-static std::string escape_for_js(const std::string& s) {
+[[maybe_unused]] static std::string escape_for_js(const std::string& s) {
     std::string result;
     result.reserve(s.size());
     for (char c : s) {
@@ -326,6 +328,7 @@ static int run_cli(const std::string& path) {
                : 1;
 }
 
+#ifndef LEXLP_CLI_ONLY
 static void on_script_message(WebKitUserContentManager* manager,
                                WebKitJavascriptResult* js_result,
                                gpointer user_data) {
@@ -349,9 +352,12 @@ static void on_script_message(WebKitUserContentManager* manager,
                                         nullptr);
 }
 
+#endif
 static void print_usage(const char* program) {
     std::cout << "Uso:\n"
+#ifndef LEXLP_CLI_ONLY
               << "  " << program << "                 # Abre la interfaz gráfica\n"
+#endif
               << "  " << program << " archivo.lp        # Analiza en modo CLI\n"
               << "  " << program << " --help            # Muestra esta ayuda\n";
 }
@@ -372,7 +378,10 @@ int main(int argc, char* argv[]) {
         return 2;
     }
 
-    // Modo GUI Normal
+#ifdef LEXLP_CLI_ONLY
+    print_usage(argv[0]);
+    return 2;
+#else
     gtk_init(&argc, &argv);
 
     GtkWidget* window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -409,6 +418,7 @@ int main(int argc, char* argv[]) {
 
     gtk_widget_show_all(window);
     gtk_main();
+#endif
 
     return 0;
 }
