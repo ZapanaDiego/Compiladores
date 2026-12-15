@@ -42,6 +42,26 @@ test-ast: $(TARGET)
 	@python3 -c 'import json; json.load(open("output/ast.json"))'
 	@echo "AST y JSON válidos."
 
+# Pruebas del analizador semántico (válidos e inválidos, TS de 6 campos y reportes).
+test-semantic: $(TARGET)
+	@set -e; \
+	for f in tests/semantico/validos/*.lp; do \
+		echo "== $$f =="; \
+		./$(TARGET) $$f; \
+		grep -qx "PROGRAMA SEMÁNTICAMENTE VÁLIDO" output/resultado_semantico.txt; \
+		head -n 1 output/tabla_simbolos.txt | grep -q "Nombre.*Tipo.*Ancho.*Offset.*Contexto.*Categoría"; \
+	done; \
+	for f in tests/semantico/invalidos/*.lp; do \
+		echo "== $$f =="; \
+		if ./$(TARGET) $$f; then \
+			echo "ERROR: se esperaba que $$f fuera rechazado semánticamente"; \
+			exit 1; \
+		fi; \
+		grep -qx "PROGRAMA SEMÁNTICAMENTE INVÁLIDO" output/resultado_semantico.txt; \
+		test "$$(wc -l < output/errores_semanticos.txt)" -gt 1; \
+	done; \
+	echo "Pruebas semánticas completadas."
+
 -include $(DEPS)
 
-.PHONY: all clean test test-ast
+.PHONY: all clean test test-ast test-semantic

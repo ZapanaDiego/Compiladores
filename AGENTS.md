@@ -1,6 +1,6 @@
 # AGENTS.md — LexLP Studio
 
-**Última actualización:** 2026-12-14 20:56:30 -0500
+**Última actualización:** 2026-12-14 20:59:31 -0500
 **Modelo:** Gemini 4 Neon
 **Estado:** Activo
 
@@ -335,6 +335,7 @@ arreglos por compatibilidad; el AST usa asociatividad por la izquierda.
 | 2026-12-14 | 20:51:29 | -0500 | Gemini 4 Neon | Iteración 7 (Reglas S3, S7, S9 y S10): implementada validación de asignaciones (`int -> float` ok, `float -> int`/`texto -> int`/`void` rechazados), condiciones `boolean` en `if`/`while`, llamadas `func` (existencia, aridad y tipos de argumentos) y `return` (compatibilidad con tipo de retorno y rechazo de expresión en `void`), con recuperación para reportar múltiples errores. Verificado con `make` (0 warnings), `make test` y prueba unitaria (11 errores reportados). | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
 | 2026-12-14 | 20:53:24 | -0500 | Gemini 4 Neon | Iteración 8 (Integración en `src/main.cpp`): conectado pipeline Lexer -> Parser/AST -> SemanticAnalyzer; exportación de `output/tabla_simbolos.txt` (6 campos), `output/errores_semanticos.txt` y `output/resultado_semantico.txt`; salida CLI con errores semánticos, resultado global y código de salida; JSON IPC ampliado con `"semantic"` y `"semanticSymbols"`; actualizados `return <expr>;` en funciones `void` de `tests/e2/validos/*.lp` a `return;` para cumplir S10. Verificado con `make clean && make` (0 warnings), `make test`, `make test-ast` y pruebas CLI válido/inválido. | `src/main.cpp`, `tests/e2/validos/*.lp`, `AGENTS.md` |
 | 2026-12-14 | 20:56:30 | -0500 | Gemini 4 Neon | Iteración 9 (GUI semántica): actualizados `ui/index.html`, `ui/app.js` y `ui/style.css` con Tabla de Símbolos de 6 columnas (`Nombre`, `Tipo`, `Ancho`, `Offset`, `Contexto`, `Categoría`, con respaldo léxico si semántico no se ejecuta), nueva pestaña **Semántico** (banner `PROGRAMA SEMÁNTICAMENTE VÁLIDO`/`INVÁLIDO`/`NO EJECUTADO`, contador y tabla de errores), estilos de categorías y resaltado `BOOL_LIT`/`CHAR_LIT`, y ejemplos semánticos en el desplegable (`sem_valid`, `sem_invalid_s1_s3`, `sem_invalid_expr_ctrl`) más ajuste `return;` en muestras E2. Validado con `node --check ui/app.js`. | `ui/index.html`, `ui/app.js`, `ui/style.css`, `AGENTS.md` |
+| 2026-12-14 | 20:59:31 | -0500 | Gemini 4 Neon | Iteración 10 (Suite de pruebas semánticas + Makefile): creados 6 casos válidos en `tests/semantico/validos/` (declaración/asignación, arreglos 1D/2D y offsets, funciones/llamadas, conversión `int->float`, expresiones/control e integral) y 14 casos inválidos en `tests/semantico/invalidos/` (4 ejemplos del documento + S3-S10 + múltiples errores); añadido target `test-semantic` en `Makefile` validando estado global, errores y cabecera de 6 columnas de TS. Verificado con `make test`, `make test-ast` y `make test-semantic` (exit 0). | `tests/semantico/validos/*.lp`, `tests/semantico/invalidos/*.lp`, `Makefile`, `AGENTS.md` |
 
 **Plantilla para nuevas entradas:**
 
