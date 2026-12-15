@@ -624,3 +624,57 @@ textarea::placeholder {
   color: var(--text-muted);
   font-family: inherit;
 }
+
+/* Tabla de símbolos semántica y errores semánticos */
+.symbols-table .sym-type-code {
+  color: var(--token-kw);
+}
+
+.sym-cat-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text-main);
+}
+
+.sym-cat-badge.cat-funcion {
+  border-color: rgba(196, 181, 253, 0.55);
+  background: rgba(196, 181, 253, 0.12);
+  color: var(--token-kw);
+}
+
+.sym-cat-badge.cat-parametro {
+  border-color: rgba(125, 211, 252, 0.55);
+  background: rgba(125, 211, 252, 0.12);
+  color: var(--token-id);
+}
+
+.sym-cat-badge.cat-variable {
+  border-color: rgba(134, 239, 172, 0.55);
+  background: rgba(134, 239, 172, 0.12);
+  color: var(--token-num);
+}
+
+.sym-cat-badge.cat-lexico {
+  border-color: rgba(252, 211, 77, 0.5);
+  background: rgba(252, 211, 77, 0.1);
+  color: var(--warning);
+}
+
+.semantic-table td {
+  color: var(--text-main);
+  vertical-align: top;
+}
+
+.semantic-table td:nth-child(3) strong {
+  color: var(--error);
+}
+
+.semantic-table td:nth-child(4) code {
+  color: var(--warning);
+}

@@ -26,6 +26,9 @@
         <option value="e2_integral">E2: Integral (if/else, while, return)</option>
         <option value="e2_funciones">E2: Funciones y llamadas</option>
         <option value="e2_io">E2: Entrada/Salida y arreglos</option>
+        <option value="sem_valid">Semántico válido (tipos, arreglos y funciones)</option>
+        <option value="sem_invalid_s1_s3">Semántico inválido (S1, S2, S3)</option>
+        <option value="sem_invalid_expr_ctrl">Semántico inválido (S4-S10)</option>
       </select>
       <button class="btn btn-primary" onclick="executeAnalysis()">▶ Analizar Código</button>
     </div>
@@ -64,6 +67,9 @@
         <button class="tab-btn" data-tab="tab-ast">
           AST <span id="astCount" class="badge-count">0</span>
         </button>
+        <button class="tab-btn" data-tab="tab-semantic">
+          Semántico <span id="semanticCount" class="badge-count error-badge">0</span>
+        </button>
       </nav>
 
       <div class="tab-content">
@@ -80,15 +86,19 @@
         <!-- Pestaña 2: Tabla de Símbolos -->
         <div id="tab-symbols" class="tab-pane">
           <div class="table-scroll">
-            <table class="data-table">
+            <table class="data-table symbols-table">
               <thead>
                 <tr>
-                  <th>Posición</th>
-                  <th>Identificador (ID)</th>
+                  <th>Nombre</th>
+                  <th>Tipo</th>
+                  <th>Ancho</th>
+                  <th>Offset</th>
+                  <th>Contexto</th>
+                  <th>Categoría</th>
                 </tr>
               </thead>
               <tbody id="symbolTableBody">
-                <tr><td colspan="2" class="empty-cell">No hay identificadores registrados.</td></tr>
+                <tr><td colspan="6" class="empty-cell">No hay símbolos registrados.</td></tr>
               </tbody>
             </table>
           </div>
@@ -141,6 +151,28 @@
           </div>
           <div id="astContainer" class="ast-tree">
             <div class="empty-state">Ejecuta el análisis para generar el AST.</div>
+          </div>
+        </div>
+        <!-- Pestaña 6: Análisis Semántico -->
+        <div id="tab-semantic" class="tab-pane">
+          <div id="semanticResult" class="syntax-result syntax-skipped">
+            Ejecuta el análisis para conocer el resultado semántico.
+          </div>
+          <div class="table-scroll">
+            <table class="data-table semantic-table">
+              <thead>
+                <tr>
+                  <th>Línea</th>
+                  <th>Columna</th>
+                  <th>Tipo</th>
+                  <th>Símbolo</th>
+                  <th>Descripción</th>
+                </tr>
+              </thead>
+              <tbody id="semanticTableBody">
+                <tr><td colspan="5" class="empty-cell">Sin errores semánticos.</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

@@ -191,7 +191,7 @@ void main() {
     while (edad > 0) {
         edad = edad - 1;
     }
-    return edad;
+    return;
 }`,
   e2_funciones: `
 // ==========================================
@@ -207,7 +207,7 @@ void main() {
     int x;
     x = func suma(2, 3);
     println(x);
-    return x;
+    return;
 }`,
   e2_io: `
 // ==========================================
@@ -220,7 +220,75 @@ void main() {
     scanf(datos[0], i);
     println("Valor", datos[0], 42);
     datos[1] = i + 1;
-    return 0;
+    return;
+}`,
+  sem_valid: `
+// ==========================================
+// Semántico válido: tipos, arreglos, funciones y promoción int->float
+// ==========================================
+float promedio2(int a, int b) {
+    float res;
+    res = (a + b) / 2.0;
+    return res;
+}
+
+void main() {
+    int[3][4] matriz;
+    int i;
+    float prom;
+    char letra;
+    boolean activo;
+
+    i = 0;
+    letra = 'A';
+    activo = true;
+    matriz[0][1] = 10;
+    prom = func promedio2(matriz[0][1], 20);
+
+    if (activo && prom >= 10.0) {
+        println("Promedio:", prom, letra);
+    } else {
+        println("Bajo");
+    }
+    return;
+}`,
+  sem_invalid_s1_s3: `
+// ==========================================
+// Semántico inválido: S1 (no declarada), S2 (redeclaración), S3 (tipos)
+// ==========================================
+void main() {
+    int a;
+    int a;
+    float b;
+    b = 3.5;
+    a = b;
+    a = "hola";
+    x = 10;
+}`,
+  sem_invalid_expr_ctrl: `
+// ==========================================
+// Semántico inválido: S4, S5, S6, S7, S8, S9 y S10
+// ==========================================
+int doble(int n) {
+    return 3.5;
+}
+
+void main() {
+    int a;
+    int v[5];
+    float f;
+    boolean ok;
+
+    a = 1;
+    f = 2.5;
+    ok = true;
+    a = "texto" + 5;
+    ok = a && ok;
+    if (a + 1) {
+        v[f] = 10;
+    }
+    a = func doble(1, 2);
+    return a;
 }`
 };
 
@@ -249,16 +317,22 @@ async function executeAnalysis() {
     const data = JSON.parse(rawResponse);
 
     renderTokens(data.tokens || []);
-    renderSymbolTable(data.symbols || []);
+    renderSymbolTable(data.semanticSymbols, data.symbols || [], data.semantic || {});
     renderErrors(data.errors || []);
     renderSyntax(data.syntax || {});
     renderAST(data.ast || null);
+    renderSemantic(data.semantic || {});
   } catch (err) {
     console.error("Error al procesar la comunicación con C++:", err);
     const status = document.getElementById('syntaxResult');
     if (status) {
       status.className = 'syntax-result syntax-rejected';
       status.textContent = 'No se pudo obtener el resultado del analizador.';
+    }
+    const semStatus = document.getElementById('semanticResult');
+    if (semStatus) {
+      semStatus.className = 'syntax-result syntax-rejected';
+      semStatus.textContent = 'No se pudo obtener el resultado semántico.';
     }
   }
 }
@@ -277,11 +351,11 @@ function renderTokens(tokens) {
   tokens.forEach(t => {
     const tag = document.createElement('div');
     const isID = t.type === 'ID';
-    const isNum = t.type === 'NUM_INT' || t.type === 'NUM_DEC';
+    const isNum = t.type === 'NUM_INT' || t.type === 'NUM_DEC' || t.type === 'BOOL_LIT';
     const isKw = ['INT','FLOAT','CHAR','BOOLEAN','VOID','IF','ELSE','FOR','WHILE','SCANF','PRINTLN','MAIN','RETURN','FUNC'].includes(t.type);
     const isOp = ['=', '+', '-', '*', '/', '%', '&&', '||', '!', 'COMP'].includes(t.type);
     const isSym = ['(', ')', '[', ']', '{', '}', ',', ';'].includes(t.type);
-    const isStr = t.type === 'TEXTO';
+    const isStr = t.type === 'TEXTO' || t.type === 'CHAR_LIT';
     
     let extraClass = '';
     if (isID) extraClass = 'id-token';
@@ -303,34 +377,93 @@ function renderTokens(tokens) {
   });
 }
 
-// Módulo 2: Renderizado de Tabla de Símbolos
-function renderSymbolTable(symbols) {
+// Módulo 2: Renderizado de Tabla de Símbolos (6 campos semánticos)
+function renderSymbolTable(semanticSymbols, lexicalSymbols, semantic) {
   const tbody = document.getElementById('symbolTableBody');
-  document.getElementById('symbolCount').textContent = symbols.length;
+  const counter = document.getElementById('symbolCount');
   tbody.innerHTML = '';
 
-  if (symbols.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="2" class="empty-cell">No hay identificadores.</td></tr>';
+  const hasSemantic = Array.isArray(semanticSymbols) && semanticSymbols.length > 0;
+  if (hasSemantic) {
+    counter.textContent = semanticSymbols.length;
+    semanticSymbols.forEach(s => {
+      const tr = document.createElement('tr');
+
+      const tdName = document.createElement('td');
+      const codeName = document.createElement('code');
+      codeName.textContent = s.name;
+      tdName.appendChild(codeName);
+
+      const tdType = document.createElement('td');
+      const codeType = document.createElement('code');
+      codeType.className = 'sym-type-code';
+      codeType.textContent = s.type;
+      tdType.appendChild(codeType);
+
+      const tdWidth = document.createElement('td');
+      tdWidth.textContent = s.width;
+
+      const tdOffset = document.createElement('td');
+      tdOffset.textContent = s.offset;
+
+      const tdContext = document.createElement('td');
+      tdContext.textContent = s.context;
+
+      const tdCategory = document.createElement('td');
+      const badge = document.createElement('span');
+      const cat = String(s.category || '').toLowerCase();
+      badge.className = `sym-cat-badge cat-${cat}`;
+      badge.textContent = s.category;
+      tdCategory.appendChild(badge);
+
+      tr.appendChild(tdName);
+      tr.appendChild(tdType);
+      tr.appendChild(tdWidth);
+      tr.appendChild(tdOffset);
+      tr.appendChild(tdContext);
+      tr.appendChild(tdCategory);
+      tbody.appendChild(tr);
+    });
     return;
   }
 
-  symbols.forEach(s => {
-    const tr = document.createElement('tr');
+  if (semantic && semantic.executed) {
+    counter.textContent = 0;
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No hay símbolos registrados en la tabla semántica.</td></tr>';
+    return;
+  }
 
-    const tdPos = document.createElement('td');
-    const strong = document.createElement('strong');
-    strong.textContent = s.pos;
-    tdPos.appendChild(strong);
+  if (Array.isArray(lexicalSymbols) && lexicalSymbols.length > 0) {
+    counter.textContent = lexicalSymbols.length;
+    lexicalSymbols.forEach(s => {
+      const tr = document.createElement('tr');
 
-    const tdId = document.createElement('td');
-    const code = document.createElement('code');
-    code.textContent = s.id;
-    tdId.appendChild(code);
+      const tdName = document.createElement('td');
+      const codeName = document.createElement('code');
+      codeName.textContent = s.id;
+      tdName.appendChild(codeName);
 
-    tr.appendChild(tdPos);
-    tr.appendChild(tdId);
-    tbody.appendChild(tr);
-  });
+      ['—', '—', '—', '—'].forEach(dash => {
+        const td = document.createElement('td');
+        td.textContent = dash;
+        tr.appendChild(td);
+      });
+
+      const tdCategory = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = 'sym-cat-badge cat-lexico';
+      badge.textContent = `léxico #${s.pos}`;
+      tdCategory.appendChild(badge);
+
+      tr.insertBefore(tdName, tr.firstChild);
+      tr.appendChild(tdCategory);
+      tbody.appendChild(tr);
+    });
+    return;
+  }
+
+  counter.textContent = 0;
+  tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No hay símbolos registrados.</td></tr>';
 }
 
 // Módulo 3: Renderizado de Errores Léxicos
@@ -482,4 +615,74 @@ function renderAST(ast) {
   rootUl.appendChild(buildNode(ast));
   container.appendChild(rootUl);
   counter.textContent = total;
+}
+
+// Módulo 6: Renderizado del Análisis Semántico
+function renderSemantic(semantic) {
+  const status = document.getElementById('semanticResult');
+  const tbody = document.getElementById('semanticTableBody');
+  const counter = document.getElementById('semanticCount');
+  if (!status || !tbody || !counter) return;
+
+  status.className = 'syntax-result';
+  tbody.innerHTML = '';
+
+  if (!semantic || semantic.executed === false) {
+    status.classList.add('syntax-skipped');
+    const label = (semantic && semantic.status) || 'ANÁLISIS SEMÁNTICO NO EJECUTADO';
+    status.textContent = `${label}: corrige primero los errores léxicos o sintácticos.`;
+    counter.textContent = '—';
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Sin análisis semántico.</td></tr>';
+    return;
+  }
+
+  const errors = Array.isArray(semantic.errors) ? semantic.errors : [];
+  counter.textContent = errors.length;
+
+  if (semantic.valid) {
+    status.classList.add('syntax-accepted');
+    const label = semantic.status || 'PROGRAMA SEMÁNTICAMENTE VÁLIDO';
+    status.textContent = `✓ ${label}`;
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">✓ Sin errores semánticos.</td></tr>';
+    return;
+  }
+
+  status.classList.add('syntax-rejected');
+  const label = semantic.status || 'PROGRAMA SEMÁNTICAMENTE INVÁLIDO';
+  status.textContent = `✗ ${label} (${errors.length} ${errors.length === 1 ? 'error' : 'errores'}).`;
+
+  if (errors.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">El analizador semántico no reportó detalles.</td></tr>';
+    return;
+  }
+
+  errors.forEach(e => {
+    const tr = document.createElement('tr');
+
+    const tdLine = document.createElement('td');
+    tdLine.textContent = e.line;
+
+    const tdCol = document.createElement('td');
+    tdCol.textContent = e.col;
+
+    const tdType = document.createElement('td');
+    const strong = document.createElement('strong');
+    strong.textContent = e.errorType;
+    tdType.appendChild(strong);
+
+    const tdSymbol = document.createElement('td');
+    const code = document.createElement('code');
+    code.textContent = e.symbol || '—';
+    tdSymbol.appendChild(code);
+
+    const tdMessage = document.createElement('td');
+    tdMessage.textContent = e.message;
+
+    tr.appendChild(tdLine);
+    tr.appendChild(tdCol);
+    tr.appendChild(tdType);
+    tr.appendChild(tdSymbol);
+    tr.appendChild(tdMessage);
+    tbody.appendChild(tr);
+  });
 }
