@@ -1,6 +1,6 @@
 # AGENTS.md — LexLP Studio
 
-**Última actualización:** 2026-12-14 20:49:59 -0500
+**Última actualización:** 2026-12-14 20:51:29 -0500
 **Modelo:** Gemini 4 Neon
 **Estado:** Activo
 
@@ -332,6 +332,7 @@ arreglos por compatibilidad; el AST usa asociatividad por la izquierda.
 | 2026-12-14 | 20:46:46 | -0500 | Gemini 4 Neon | Iteración 4 (Declaraciones, ámbitos, offsets y regla S2): implementado recorrido de `Program`, `Function` (`context = id`, `offset = 0`), `Param`, `Main` (`context = "main"`, `offset = 0`), `Block` (incluyendo bloques en `if`/`while`) y `VarDecl`/`Declarator` con `addTS` + `offset += width`, validación de dimensiones positivas y detección de redeclaraciones (S2) en funciones, parámetros y variables. Verificado con `make` (0 warnings), `make test` y prueba unitaria. | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
 | 2026-12-14 | 20:48:35 | -0500 | Gemini 4 Neon | Iteración 5 (Reglas S1 y S8): implementada validación de identificadores declarados en ámbito visible (expresiones, asignaciones, `scanf`, `println`, índices) y validación de indexación de arreglos (`index` de tipo `int` y base `array(...)`, incluyendo multidimensionales). Verificado con `make` (0 warnings), `make test` y prueba unitaria S1/S8. | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
 | 2026-12-14 | 20:49:59 | -0500 | Gemini 4 Neon | Iteración 6 (Reglas S4, S5 y S6): implementada inferencia y validación de expresiones unarias/binarias aritméticas (`+`, `-`, `*`, `/` con promoción `int`+`float`->`float`, `%` solo enteros), lógicas (`&&`, `||`, `!` con `boolean`->`boolean`) y relacionales (`<`, `<=`, `>`, `>=`, `==`, `!=` -> `boolean`). Verificado con `make` (0 warnings), `make test` y prueba unitaria S4/S5/S6. | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
+| 2026-12-14 | 20:51:29 | -0500 | Gemini 4 Neon | Iteración 7 (Reglas S3, S7, S9 y S10): implementada validación de asignaciones (`int -> float` ok, `float -> int`/`texto -> int`/`void` rechazados), condiciones `boolean` en `if`/`while`, llamadas `func` (existencia, aridad y tipos de argumentos) y `return` (compatibilidad con tipo de retorno y rechazo de expresión en `void`), con recuperación para reportar múltiples errores. Verificado con `make` (0 warnings), `make test` y prueba unitaria (11 errores reportados). | `src/SemanticAnalyzer.h`, `src/SemanticAnalyzer.cpp`, `AGENTS.md` |
 
 **Plantilla para nuevas entradas:**
 

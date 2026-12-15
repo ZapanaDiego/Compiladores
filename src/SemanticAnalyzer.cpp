@@ -566,16 +566,158 @@ std::string SemanticAnalyzer::analyzeExpression(const ASTNodePtr& exprNode) {
         case ASTKind::Binary:
             return analyzeBinary(exprNode);
 
-        case ASTKind::Call: {
-            for (const auto& arg : findChildren(exprNode, "argument")) {
-                analyzeExpression(arg);
-            }
-            const SymbolEntry* fn = symbolTable_.lookupFunction(exprNode->value);
-            return fn ? fn->type : "error";
-        }
+        case ASTKind::Call:
+            return analyzeCall(exprNode);
 
         default:
             return "error";
+    }
+}
+
+std::string SemanticAnalyzer::analyzeCall(const ASTNodePtr& callNode) {
+    if (!callNode) {
+        return "error";
+    }
+    const std::string& fnName = callNode->value;
+    auto argNodes = findChildren(callNode, "argument");
+
+    // Evaluar todos los argumentos primero para detectar errores internos (recuperación).
+    std::vector<std::string> argTypes;
+    argTypes.reserve(argNodes.size());
+    for (const auto& arg : argNodes) {
+        argTypes.push_back(analyzeExpression(arg));
+    }
+
+    // Regla S9: la función debe existir.
+    const SymbolEntry* fn = symbolTable_.lookupFunction(fnName);
+    if (!fn) {
+        reportError(callNode, "Función no declarada", fnName,
+                    "La función '" + fnName + "' no ha sido declarada.");
+        return "error";
+    }
+
+    // Regla S9: cantidad de argumentos debe coincidir con parámetros.
+    if (argTypes.size() != fn->paramTypes.size()) {
+        reportError(callNode, "Llamada a función inválida", fnName,
+                    "La función '" + fnName + "' espera " +
+                        std::to_string(fn->paramTypes.size()) +
+                        " argumento(s), pero se proporcionaron " +
+                        std::to_string(argTypes.size()) + ".");
+    }
+
+    // Regla S9: tipo de cada argumento compatible con el parámetro (int -> float ok).
+    std::size_t count = argTypes.size() < fn->paramTypes.size()
+                            ? argTypes.size()
+                            : fn->paramTypes.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!isAssignable(fn->paramTypes[i], argTypes[i])) {
+            reportError(argNodes[i], "Llamada a función inválida", fnName,
+                        "El argumento #" + std::to_string(i + 1) +
+                            " de la función '" + fnName + "' espera tipo '" +
+                            fn->paramTypes[i] + "', pero se encontró '" +
+                            argTypes[i] + "'.");
+        }
+    }
+
+    return fn->type;
+}
+
+void SemanticAnalyzer::analyzeAssign(const ASTNodePtr& assignNode) {
+    if (!assignNode) {
+        return;
+    }
+    ASTNodePtr target = findChild(assignNode, "target");
+    ASTNodePtr value = findChild(assignNode, "value");
+    std::string targetType = analyzeExpression(target);
+    std::string valueType = analyzeExpression(value);
+
+    if (isErrorType(targetType) || isErrorType(valueType)) {
+        return;
+    }
+
+    std::string sym = (target && !target->value.empty()) ? target->value : "=";
+    if (valueType == "void") {
+        reportError(assignNode, "Incompatibilidad de tipos", sym,
+                    "No se puede asignar el resultado de una función 'void' a '" +
+                        sym + "' de tipo '" + targetType + "'.");
+        return;
+    }
+
+    // Regla S3: compatibilidad en asignaciones (int -> float ok; float -> int y texto -> int rechazadas).
+    if (!isAssignable(targetType, valueType)) {
+        reportError(assignNode, "Incompatibilidad de tipos", sym,
+                    "No se puede asignar un valor de tipo '" + valueType +
+                        "' a '" + sym + "' de tipo '" + targetType + "'.");
+    }
+}
+
+void SemanticAnalyzer::analyzeIf(const ASTNodePtr& ifNode) {
+    if (!ifNode) {
+        return;
+    }
+    ASTNodePtr cond = findChild(ifNode, "condition");
+    std::string condType = analyzeExpression(cond);
+
+    // Regla S7: la condición de if debe ser boolean.
+    if (!isErrorType(condType) && condType != "boolean") {
+        reportError(cond ? cond : ifNode, "Condición inválida", "if",
+                    "La condición de 'if' debe ser de tipo 'boolean', se encontró '" +
+                        condType + "'.");
+    }
+
+    analyzeBlock(findChild(ifNode, "then"));
+    analyzeBlock(findChild(ifNode, "else"));
+}
+
+void SemanticAnalyzer::analyzeWhile(const ASTNodePtr& whileNode) {
+    if (!whileNode) {
+        return;
+    }
+    ASTNodePtr cond = findChild(whileNode, "condition");
+    std::string condType = analyzeExpression(cond);
+
+    // Regla S7: la condición de while debe ser boolean.
+    if (!isErrorType(condType) && condType != "boolean") {
+        reportError(cond ? cond : whileNode, "Condición inválida", "while",
+                    "La condición de 'while' debe ser de tipo 'boolean', se encontró '" +
+                        condType + "'.");
+    }
+
+    analyzeBlock(findChild(whileNode, "body"));
+}
+
+void SemanticAnalyzer::analyzeReturn(const ASTNodePtr& returnNode) {
+    if (!returnNode) {
+        return;
+    }
+    ASTNodePtr valNode = findChild(returnNode, "value");
+
+    // Regla S10: compatibilidad del return con el tipo de retorno de la función actual.
+    if (currentReturnType_ == "void") {
+        if (valNode) {
+            analyzeExpression(valNode);
+            reportError(returnNode, "Tipo de retorno inválido", "return",
+                        "Una función 'void' (contexto '" + currentContext_ +
+                            "') no puede retornar una expresión.");
+        }
+        return;
+    }
+
+    if (!valNode) {
+        reportError(returnNode, "Tipo de retorno inválido", "return",
+                    "La función '" + currentContext_ +
+                        "' debe retornar un valor de tipo '" +
+                        currentReturnType_ +
+                        "', pero se encontró 'return;' vacío.");
+        return;
+    }
+
+    std::string valType = analyzeExpression(valNode);
+    if (!isErrorType(valType) && !isAssignable(currentReturnType_, valType)) {
+        reportError(returnNode, "Tipo de retorno inválido", "return",
+                    "La función '" + currentContext_ +
+                        "' debe retornar tipo '" + currentReturnType_ +
+                        "', pero se encontró '" + valType + "'.");
     }
 }
 
@@ -591,25 +733,19 @@ void SemanticAnalyzer::analyzeCommand(const ASTNodePtr& cmdNode) {
             analyzeWrite(cmdNode);
             break;
         case ASTKind::Assign:
-            analyzeExpression(findChild(cmdNode, "target"));
-            analyzeExpression(findChild(cmdNode, "value"));
+            analyzeAssign(cmdNode);
             break;
         case ASTKind::If:
-            analyzeExpression(findChild(cmdNode, "condition"));
-            analyzeBlock(findChild(cmdNode, "then"));
-            analyzeBlock(findChild(cmdNode, "else"));
+            analyzeIf(cmdNode);
             break;
         case ASTKind::While:
-            analyzeExpression(findChild(cmdNode, "condition"));
-            analyzeBlock(findChild(cmdNode, "body"));
+            analyzeWhile(cmdNode);
             break;
         case ASTKind::Return:
-            if (ASTNodePtr val = findChild(cmdNode, "value")) {
-                analyzeExpression(val);
-            }
+            analyzeReturn(cmdNode);
             break;
         case ASTKind::Call:
-            analyzeExpression(cmdNode);
+            analyzeCall(cmdNode);
             break;
         default:
             break;
