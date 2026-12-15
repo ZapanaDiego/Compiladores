@@ -361,16 +361,175 @@ void SemanticAnalyzer::analyzeVarDecl(const ASTNodePtr& varDeclNode) {
     }
 }
 
+void SemanticAnalyzer::analyzeRead(const ASTNodePtr& readNode) {
+    if (!readNode) {
+        return;
+    }
+    for (const auto& term : findChildren(readNode, "term")) {
+        analyzeExpression(term);
+    }
+}
+
+void SemanticAnalyzer::analyzeWrite(const ASTNodePtr& writeNode) {
+    if (!writeNode) {
+        return;
+    }
+    for (const auto& term : findChildren(writeNode, "term")) {
+        analyzeExpression(term);
+    }
+}
+
+std::string SemanticAnalyzer::analyzeIdentifier(const ASTNodePtr& idNode) {
+    if (!idNode) {
+        return "error";
+    }
+    const std::string& name = idNode->value;
+    const SymbolEntry* entry = symbolTable_.lookup(name, currentContext_);
+    if (!entry) {
+        reportError(idNode, "Variable no declarada", name,
+                    "El identificador '" + name +
+                        "' no ha sido declarado en el contexto '" +
+                        currentContext_ + "'.");
+        return "error";
+    }
+    if (entry->category == "funcion") {
+        reportError(idNode, "Uso inválido de función", name,
+                    "El identificador '" + name +
+                        "' corresponde a una función y no puede usarse como variable.");
+        return "error";
+    }
+    return entry->type;
+}
+
+std::string SemanticAnalyzer::analyzeIndex(const ASTNodePtr& indexNode) {
+    if (!indexNode) {
+        return "error";
+    }
+    ASTNodePtr baseNode = findChild(indexNode, "base");
+    ASTNodePtr idxNode = findChild(indexNode, "index");
+
+    std::string baseType = analyzeExpression(baseNode);
+    std::string idxType = analyzeExpression(idxNode);
+
+    // Regla S8: el índice de un arreglo debe ser de tipo int.
+    if (!isErrorType(idxType) && idxType != "int") {
+        reportError(idxNode ? idxNode : indexNode, "Índice de arreglo inválido",
+                    "[]",
+                    "El índice de acceso a arreglo debe ser de tipo 'int', se encontró '" +
+                        idxType + "'.");
+    }
+
+    if (isErrorType(baseType)) {
+        return "error";
+    }
+
+    // Regla S8: la base indexada debe ser de tipo array(...).
+    if (!isArrayType(baseType)) {
+        std::string sym = (baseNode && !baseNode->value.empty())
+                              ? baseNode->value
+                              : "[]";
+        reportError(indexNode, "Indexación inválida", sym,
+                    "No se puede indexar un valor de tipo '" + baseType +
+                        "' porque no es un arreglo.");
+        return "error";
+    }
+
+    return arrayElementType(baseType);
+}
+
+std::string SemanticAnalyzer::analyzeExpression(const ASTNodePtr& exprNode) {
+    if (!exprNode) {
+        return "error";
+    }
+
+    switch (exprNode->kind) {
+        case ASTKind::Literal:
+            if (exprNode->valueType == "num_int") return "int";
+            if (exprNode->valueType == "num_dec") return "float";
+            if (exprNode->valueType == "boolean") return "boolean";
+            if (exprNode->valueType == "char") return "char";
+            if (exprNode->valueType == "texto") return "texto";
+            return "error";
+
+        case ASTKind::Identifier:
+            return analyzeIdentifier(exprNode);
+
+        case ASTKind::Index:
+            return analyzeIndex(exprNode);
+
+        case ASTKind::Unary: {
+            ASTNodePtr operand = findChild(exprNode, "operand");
+            std::string opType = analyzeExpression(operand);
+            if (exprNode->value == "!") {
+                return "boolean";
+            }
+            return opType;
+        }
+
+        case ASTKind::Binary: {
+            ASTNodePtr left = findChild(exprNode, "left");
+            ASTNodePtr right = findChild(exprNode, "right");
+            std::string leftType = analyzeExpression(left);
+            std::string rightType = analyzeExpression(right);
+            const std::string& op = exprNode->value;
+            if (op == "&&" || op == "||" || op == "<" || op == "<=" ||
+                op == ">" || op == ">=" || op == "==" || op == "!=") {
+                return "boolean";
+            }
+            if (isNumericType(leftType) && isNumericType(rightType)) {
+                return promoteNumeric(leftType, rightType);
+            }
+            return isErrorType(leftType) || isErrorType(rightType) ? "error"
+                                                                   : leftType;
+        }
+
+        case ASTKind::Call: {
+            for (const auto& arg : findChildren(exprNode, "argument")) {
+                analyzeExpression(arg);
+            }
+            const SymbolEntry* fn = symbolTable_.lookupFunction(exprNode->value);
+            return fn ? fn->type : "error";
+        }
+
+        default:
+            return "error";
+    }
+}
+
 void SemanticAnalyzer::analyzeCommand(const ASTNodePtr& cmdNode) {
     if (!cmdNode) {
         return;
     }
-    // En Iteración 4 recorremos bloques anidados para capturar sus declaraciones.
-    if (cmdNode->kind == ASTKind::If) {
-        analyzeBlock(findChild(cmdNode, "then"));
-        analyzeBlock(findChild(cmdNode, "else"));
-    } else if (cmdNode->kind == ASTKind::While) {
-        analyzeBlock(findChild(cmdNode, "body"));
+    switch (cmdNode->kind) {
+        case ASTKind::Read:
+            analyzeRead(cmdNode);
+            break;
+        case ASTKind::Write:
+            analyzeWrite(cmdNode);
+            break;
+        case ASTKind::Assign:
+            analyzeExpression(findChild(cmdNode, "target"));
+            analyzeExpression(findChild(cmdNode, "value"));
+            break;
+        case ASTKind::If:
+            analyzeExpression(findChild(cmdNode, "condition"));
+            analyzeBlock(findChild(cmdNode, "then"));
+            analyzeBlock(findChild(cmdNode, "else"));
+            break;
+        case ASTKind::While:
+            analyzeExpression(findChild(cmdNode, "condition"));
+            analyzeBlock(findChild(cmdNode, "body"));
+            break;
+        case ASTKind::Return:
+            if (ASTNodePtr val = findChild(cmdNode, "value")) {
+                analyzeExpression(val);
+            }
+            break;
+        case ASTKind::Call:
+            analyzeExpression(cmdNode);
+            break;
+        default:
+            break;
     }
 }
 

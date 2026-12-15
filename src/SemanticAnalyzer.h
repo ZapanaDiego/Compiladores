@@ -85,6 +85,11 @@ private:
     void analyzeBlock(const ASTNodePtr& blockNode);
     void analyzeVarDecl(const ASTNodePtr& varDeclNode);
     void analyzeCommand(const ASTNodePtr& cmdNode);
+    void analyzeRead(const ASTNodePtr& readNode);
+    void analyzeWrite(const ASTNodePtr& writeNode);
+    std::string analyzeExpression(const ASTNodePtr& exprNode);
+    std::string analyzeIdentifier(const ASTNodePtr& idNode);
+    std::string analyzeIndex(const ASTNodePtr& indexNode);
 
     static ASTNodePtr findChild(const ASTNodePtr& node, const std::string& role);
     static std::vector<ASTNodePtr> findChildren(const ASTNodePtr& node,
